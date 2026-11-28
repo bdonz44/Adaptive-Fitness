@@ -1802,3 +1802,21 @@ extension AppStore {
         return out
     }
 }
+
+// MARK: - Customizable Home and Progress (Nov 28)
+
+extension AppStore {
+    var homeLayout: ScreenLayout {
+        get { access(keyPath: \.homeLayout); return layout("layout.home", Layouts.home) }
+        set { withMutation(keyPath: \.homeLayout) { Self.store(newValue, key: "layout.home") } }
+    }
+
+    var progressLayout: ScreenLayout {
+        get { access(keyPath: \.progressLayout); return layout("layout.progress", Layouts.progress) }
+        set { withMutation(keyPath: \.progressLayout) { Self.store(newValue, key: "layout.progress") } }
+    }
+
+    private func layout(_ key: String, _ cards: [LayoutCard]) -> ScreenLayout {
+        (Self.load(ScreenLayout.self, key: key) ?? ScreenLayout(order: [])).fitted(to: cards.map(\.id))
+    }
+}

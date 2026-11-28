@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var quick: QuickAction?
     @State private var askCoach = false
     @State private var buildOwn = false
+    @State private var editLayout = false
 
     enum QuickAction: String, Identifiable { case weight, cardio, time; var id: String { rawValue } }
 
@@ -21,26 +22,15 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     greeting
-                    WeeklyCheckInCard()
-                    missionCard(session)
-                    ReadinessRing()
-                    weekStrip
-                    quickActions
-                    Button { buildOwn = true } label: {
-                        Label("Build your own workout", systemImage: "square.and.pencil")
-                            .font(.headline)
-                            .frame(maxWidth: .infinity, minHeight: 50)
+                    ForEach(store.homeLayout.visible, id: \.self) { id in
+                        card(id, session)
                     }
-                    .buttonStyle(.bordered)
+                    Button { editLayout = true } label: {
+                        Label("Customize Home", systemImage: "slider.horizontal.3")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
                     .tint(look.accent)
-                    scoreboard
-                    LiftedCard()
-                    coachLine
-                    muscleLine
-                    InsightsCard(limit: 2)
-                    heatmap
-                    liftTrends
-                    sinceStart
                 }
                 .padding()
             }
@@ -49,6 +39,10 @@ struct HomeView: View {
             .onAppear { store.refreshWidget(recovery: whoop.today?.recovery) }
             .sheet(isPresented: $askCoach) { CoachChatView() }
             .sheet(isPresented: $buildOwn) { CustomWorkoutView(onStart: go) }
+            .sheet(isPresented: $editLayout) {
+                LayoutEditor(title: "Customize Home", cards: Layouts.home,
+                             layout: Binding(get: { store.homeLayout }, set: { store.homeLayout = $0 }))
+            }
             .sheet(isPresented: $logFood) { FoodLogSheet() }
             .sheet(item: $quick) { action in
                 switch action {
@@ -57,6 +51,35 @@ struct HomeView: View {
                 case .time: QuickTimeSheet()
                 }
             }
+        }
+    }
+
+    /// One Home card, by layout id.
+    @ViewBuilder
+    private func card(_ id: String, _ session: Session) -> some View {
+        switch id {
+        case "checkin": WeeklyCheckInCard()
+        case "mission": missionCard(session)
+        case "readiness": ReadinessRing()
+        case "week": weekStrip
+        case "quick": quickActions
+        case "build":
+            Button { buildOwn = true } label: {
+                Label("Build your own workout", systemImage: "square.and.pencil")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+            }
+            .buttonStyle(.bordered)
+            .tint(Theme.look.accent)
+        case "scoreboard": scoreboard
+        case "lifted": LiftedCard()
+        case "coach": coachLine
+        case "muscles": muscleLine
+        case "insights": InsightsCard(limit: 2)
+        case "calendar": heatmap
+        case "trends": liftTrends
+        case "since": sinceStart
+        default: EmptyView()
         }
     }
 

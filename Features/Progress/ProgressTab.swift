@@ -5,40 +5,61 @@ import Hybrid12Engine
 /// Coach check, cardio, bodyweight, waist, working weights and recent sessions.
 struct ProgressTab: View {
     @Environment(AppStore.self) private var store
+    @State private var editLayout = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    WeeklyCheckInCard()
-                    WeeklyReviewButton()
-                    CoachCard()
-                    InsightsCard()
-                    FitnessCard()
-                    CardioCard()
-                    NutritionCard()
-                    HardMinutesCard()
-                    MuscleSetsCard()
-                    BodyweightCard()
-                    WaistCard()
-                    MeasurementsCard()
-                    LiftedCard()
-                    WorkingWeightsCard()
-                    StandardsCard()
-                    TrophiesCard()
-                    RecentSessionsCard()
+                    ForEach(store.progressLayout.visible, id: \.self) { id in
+                        card(id)
+                    }
                 }
                 .padding()
             }
             .background(Theme.background)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(Theme.look.uppercaseTitles ? "PROGRESS" : "Progress")
+            .sheet(isPresented: $editLayout) {
+                LayoutEditor(title: "Customize Progress", cards: Layouts.progress,
+                             layout: Binding(get: { store.progressLayout }, set: { store.progressLayout = $0 }))
+            }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editLayout = true } label: { Label("Customize", systemImage: "slider.horizontal.3") }
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("Done") { hideKeyboard() }
                 }
             }
+        }
+    }
+}
+
+extension ProgressTab {
+    /// One Progress card, by layout id.
+    @ViewBuilder
+    func card(_ id: String) -> some View {
+        switch id {
+        case "checkin": WeeklyCheckInCard()
+        case "review": WeeklyReviewButton()
+        case "coach": CoachCard()
+        case "insights": InsightsCard()
+        case "fitness": FitnessCard()
+        case "cardio": CardioCard()
+        case "nutrition": NutritionCard()
+        case "hard": HardMinutesCard()
+        case "muscles": MuscleSetsCard()
+        case "bodyweight": BodyweightCard()
+        case "waist": WaistCard()
+        case "measurements": MeasurementsCard()
+        case "lifted": LiftedCard()
+        case "weights": WorkingWeightsCard()
+        case "standards": StandardsCard()
+        case "trophies": TrophiesCard()
+        case "recent": RecentSessionsCard()
+        default: EmptyView()
         }
     }
 }
