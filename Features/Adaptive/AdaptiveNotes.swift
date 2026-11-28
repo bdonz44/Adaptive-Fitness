@@ -9,7 +9,7 @@ struct AdaptiveNotes: View {
     var body: some View {
         let look = Theme.look
         let day = store.dayNote
-        let balance = store.balanceNotes
+        let balance = store.balanceNotes + store.loadNotes
         let pain = store.painNotes
         let spots = store.soreSpots
         VStack(alignment: .leading, spacing: 10) {

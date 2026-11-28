@@ -18,6 +18,7 @@ struct TodayView: View {
     @State private var showRest = false
     @State private var showAddExercise = false
     @State private var showBuild = false
+    @State private var lastLoadUpdate = Date.distantPast
     @State private var askCoach = false
 
     var body: some View {
@@ -131,6 +132,11 @@ struct TodayView: View {
             // Smart rest: an accessory rest ends once heart rate is back down.
             .onChange(of: heart.lastReading) { _, _ in
                 let now = Date()
+                // Session load for the finisher, every 30 sec.
+                if store.adaptive.loadFinisher, let start = store.draft.startedAt, now.timeIntervalSince(lastLoadUpdate) > 30 {
+                    lastLoadUpdate = now
+                    store.setLiveLoad(start: start, zoneSeconds: heart.summary(from: start, to: now)?.zoneSeconds)
+                }
                 guard store.adaptive.smartRest, timer.isActive, timer.endsOnHeart,
                       RestRules.recovered(bpm: heart.freshBPM(at: now), max: heart.maxHR,
                                           elapsed: now.timeIntervalSince(timer.startDate), total: timer.total) else { return }

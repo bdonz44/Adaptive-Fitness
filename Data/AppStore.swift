@@ -124,6 +124,8 @@ final class AppStore {
     private(set) var recoveryToday: Int?
     /// Heart-rate recovery after interval sessions, oldest first.
     private(set) var recoveryLogs: [(date: Date, bpm: Int)] = []
+    /// Live training load (Edwards) for the session that started at `start`.
+    private(set) var liveLoad: (start: Date, load: Double)?
     /// Pounds lifted per logged session, oldest first.
     private(set) var sessionVolumes: [(date: Date, pounds: Double, title: String)] = []
     /// Muscle sets in the 7 days before today (stable all day, so balancing doesn't shift mid-session).
@@ -329,7 +331,12 @@ final class AppStore {
                            catalog: catalog, gear: gear)
         }
         if adaptive.muscleBalance { MuscleBalance.boost(&built, weekSets: setsBeforeToday(), catalog: catalog) }
-        CheckIn.apply(weekAdjust, to: &built, keep: Set(draft.entries.filter { $0.value.hasCompletedWork }.keys))
+        let loggedKeys = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
+        CheckIn.apply(weekAdjust, to: &built, keep: loggedKeys)
+        if adaptive.trendVolume { TrendVolume.apply(trendCall, to: &built, keep: loggedKeys) }
+        if adaptive.loadFinisher, let l = liveLoad, l.start == draft.startedAt {
+            SessionLoad.sizeFinisher(&built, load: l.load, target: SessionLoad.target(recovery: recoveryToday), keep: loggedKeys)
+        }
         guard adaptive.timeBox, let budget = draft.timeBudget else { return built }
         let logged = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
         return TimeBox.fit(built, minutes: budget, keep: logged)
@@ -1761,5 +1768,37 @@ extension AppStore {
 
     func skipCheckIn() {
         withMutation(keyPath: \.checkIns) { UserDefaults.standard.set(true, forKey: "checkin.skipped.\(program.week)") }
+    }
+}
+
+// MARK: - Load-sized finishers and weight-trend volume (Nov 28)
+
+extension AppStore {
+    /// Today calls this every 30 seconds or so with the session's heart-rate zones.
+    func setLiveLoad(start: Date, zoneSeconds: [Double]?) {
+        guard let z = zoneSeconds else { return }
+        let load = SessionLoad.edwards(z)
+        if let l = liveLoad, l.start == start, abs(l.load - load) < 5 { return }   // small changes don't re-render
+        liveLoad = (start, load)
+    }
+
+    /// Weight trend (last 28 days) → accessory volume.
+    var trendCall: TrendVolume.Call {
+        let rate = Nutrition.advice(weighIns: weighIns, settings: nutritionSettings, now: Date()).ratePerWeek
+        return TrendVolume.call(ratePerWeek: rate, bodyweight: weighIns.last?.pounds)
+    }
+
+    /// Notes for Today: why the finisher or accessory sets changed.
+    var loadNotes: [String] {
+        guard draft.custom == nil else { return [] }
+        var out: [String] = []
+        var built = SessionBuilder.build(slot: draft.slot, context: draft.context(for: program), catalog: catalog)
+        let keep = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
+        if adaptive.trendVolume, let n = TrendVolume.apply(trendCall, to: &built, keep: keep) { out.append(n) }
+        if adaptive.loadFinisher, let l = liveLoad, l.start == draft.startedAt,
+           let n = SessionLoad.sizeFinisher(&built, load: l.load, target: SessionLoad.target(recovery: recoveryToday), keep: keep) {
+            out.append(n)
+        }
+        return out
     }
 }

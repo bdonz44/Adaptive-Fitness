@@ -32,12 +32,18 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
     public var weeklyCheckIn: Bool
     /// Rest after a set follows how it went (and heart rate, for accessories).
     public var smartRest: Bool
+    /// The finisher grows or shrinks with how hard the session has been (live heart rate).
+    public var loadFinisher: Bool
+    /// Accessory volume follows the weight trend (fewer sets losing fast, more when holding/gaining).
+    public var trendVolume: Bool
 
     public init(effortProgression: Bool = false, timeBox: Bool = false, reEntry: Bool = false, weeklyReview: Bool = false,
                 nutrition: Bool = false, plateauBreaker: Bool = false, intervalPace: Bool = false,
                 recoveryPicksDay: Bool = false, muscleBalance: Bool = false, heartIntervals: Bool = false,
                 liveAdjust: Bool = false, lockScreenWorkout: Bool = false, weeklyCheckIn: Bool = false,
-                smartRest: Bool = false) {
+                smartRest: Bool = false, loadFinisher: Bool = false, trendVolume: Bool = false) {
+        self.loadFinisher = loadFinisher
+        self.trendVolume = trendVolume
         self.weeklyCheckIn = weeklyCheckIn
         self.smartRest = smartRest
         self.liveAdjust = liveAdjust
@@ -72,6 +78,8 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
         lockScreenWorkout = try c.decodeIfPresent(Bool.self, forKey: .lockScreenWorkout) ?? d.lockScreenWorkout
         weeklyCheckIn = try c.decodeIfPresent(Bool.self, forKey: .weeklyCheckIn) ?? d.weeklyCheckIn
         smartRest = try c.decodeIfPresent(Bool.self, forKey: .smartRest) ?? d.smartRest
+        loadFinisher = try c.decodeIfPresent(Bool.self, forKey: .loadFinisher) ?? d.loadFinisher
+        trendVolume = try c.decodeIfPresent(Bool.self, forKey: .trendVolume) ?? d.trendVolume
     }
 
     /// Everything off: the web app's rules exactly.
@@ -81,7 +89,7 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
                                                      nutrition: true, plateauBreaker: true, intervalPace: true,
                                                      recoveryPicksDay: true, muscleBalance: true, heartIntervals: true,
                                                      liveAdjust: true, lockScreenWorkout: true, weeklyCheckIn: true,
-                                                     smartRest: true)
+                                                     smartRest: true, loadFinisher: true, trendVolume: true)
 }
 
 /// Effort-based progression (RIR) rules.

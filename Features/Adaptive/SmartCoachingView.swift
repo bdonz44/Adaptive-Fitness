@@ -109,6 +109,24 @@ struct SmartCoachingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                Card(title: "Finishers sized to the day") {
+                    Toggle(isOn: $store.adaptive.loadFinisher) {
+                        Text("Finisher follows the session's load").font(.headline)
+                    }
+                    Text("With your strap on and the workout started, the app adds up the session's load from heart rate (minutes in each zone × the zone). The target is set by WHOOP recovery: red 70, yellow 100, green 130. Already at the target when the finisher comes up: about half the rounds. Under 60% of it: a few more rounds. Once you've logged the finisher it stays put.")
+                        .font(.subheadline).foregroundStyle(look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Card(title: "Volume follows your weight") {
+                    Toggle(isOn: $store.adaptive.trendVolume) {
+                        Text("Accessory sets follow the weight trend").font(.headline)
+                    }
+                    Text("From the last 28 days of weigh-ins: losing more than 1% of your weight a week, every accessory is a set lighter (never under 2) so strength holds while you diet hard. Holding or gaining (0.25%+ a week), two accessories get an extra set to build. Main lifts never change, and not on light days.")
+                        .font(.subheadline).foregroundStyle(look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 Card(title: "Live adjustments") {
                     Toggle(isOn: $store.adaptive.liveAdjust) {
                         Text("Change the weight mid-workout").font(.headline)
@@ -220,6 +238,8 @@ struct SmartCoachingView: View {
         Switch("Recovery picks the day", "Red WHOOP recovery moves a hard day back", \.recoveryPicksDay),
         Switch("Smarter rest", "Rest follows the set and your heart rate", \.smartRest),
         Switch("Live adjustments", "Weight changes mid-workout, with Undo", \.liveAdjust),
+        Switch("Finishers sized to the day", "Hard session so far: shorter finisher", \.loadFinisher),
+        Switch("Volume follows your weight", "Losing fast: fewer sets; holding: more", \.trendVolume),
         Switch("Effort counts", "Easy / Solid / Grinder move the weights", \.effortProgression),
         Switch("Plateau breaker", "Heavy triples when a lift stalls", \.plateauBreaker),
         Switch("Muscle balancing", "Extra sets for muscles under 10 a week", \.muscleBalance),
