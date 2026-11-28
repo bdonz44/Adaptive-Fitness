@@ -22,12 +22,16 @@ struct SmartCoachingView: View {
                         Button("All on") { store.adaptive = .starting }.font(.subheadline.weight(.semibold))
                         Button("All off") { store.adaptive = .off }.font(.subheadline.weight(.semibold))
                     }
-                    ForEach(Self.switches) { s in
-                        Toggle(isOn: Binding(get: { store.adaptive[keyPath: s.path] },
-                                             set: { store.adaptive[keyPath: s.path] = $0 })) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(s.title).font(.subheadline.weight(.semibold))
-                                Text(s.detail).font(.caption).foregroundStyle(look.secondary)
+                    ForEach(Self.groups, id: \.self) { group in
+                        Text(group.uppercased()).font(.caption.weight(.bold)).foregroundStyle(look.accent)
+                            .padding(.top, 6)
+                        ForEach(Self.switches.filter { $0.group == group }) { s in
+                            Toggle(isOn: Binding(get: { store.adaptive[keyPath: s.path] },
+                                                 set: { store.adaptive[keyPath: s.path] = $0 })) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(s.title).font(.subheadline.weight(.semibold))
+                                    Text(s.detail).font(.caption).foregroundStyle(look.secondary)
+                                }
                             }
                         }
                     }
@@ -227,29 +231,37 @@ struct SmartCoachingView: View {
         let title: String
         let detail: String
         let path: WritableKeyPath<AdaptiveSettings, Bool>
+        let group: String
         var id: String { title }
-        init(_ title: String, _ detail: String, _ path: WritableKeyPath<AdaptiveSettings, Bool>) {
-            self.title = title; self.detail = detail; self.path = path
+        init(_ group: String, _ title: String, _ detail: String, _ path: WritableKeyPath<AdaptiveSettings, Bool>) {
+            self.group = group; self.title = title; self.detail = detail; self.path = path
         }
     }
 
+    static let groups = ["Recovery", "Progression", "The session", "Conditioning", "Food and extras"]
+
     static let switches: [Switch] = [
-        Switch("Weekly check-in", "Sleep, stress, soreness shape the week", \.weeklyCheckIn),
-        Switch("Recovery picks the day", "Red WHOOP recovery moves a hard day back", \.recoveryPicksDay),
-        Switch("Smarter rest", "Rest follows the set and your heart rate", \.smartRest),
-        Switch("Live adjustments", "Weight changes mid-workout, with Undo", \.liveAdjust),
-        Switch("Finishers sized to the day", "Hard session so far: shorter finisher", \.loadFinisher),
-        Switch("Volume follows your weight", "Losing fast: fewer sets; holding: more", \.trendVolume),
-        Switch("Effort counts", "Easy / Solid / Grinder move the weights", \.effortProgression),
-        Switch("Plateau breaker", "Heavy triples when a lift stalls", \.plateauBreaker),
-        Switch("Muscle balancing", "Extra sets for muscles under 10 a week", \.muscleBalance),
-        Switch("Interval paces", "Treadmill speed and incline progress", \.intervalPace),
-        Switch("Heart-rate intervals", "Interval rest follows your heart rate", \.heartIntervals),
-        Switch("Coming back", "Lighter sessions after time off", \.reEntry),
-        Switch("Time today", "Fit the session to your minutes", \.timeBox),
-        Switch("Lock Screen workout", "Next set and Done on the Lock Screen", \.lockScreenWorkout),
-        Switch("Nutrition", "Protein and self-adjusting calories", \.nutrition),
-        Switch("Sunday review", "Weekly review notification", \.weeklyReview),
+        Switch("Recovery", "Weekly check-in", "Sleep, stress, soreness shape the week", \.weeklyCheckIn),
+        Switch("Recovery", "Recovery picks the day", "Red WHOOP recovery moves a hard day back", \.recoveryPicksDay),
+        Switch("Recovery", "Coming back", "Lighter sessions after time off", \.reEntry),
+        Switch("Recovery", "Smarter rest", "Rest follows the set and your heart rate", \.smartRest),
+        Switch("Progression", "Effort counts", "Easy / Solid / Grinder move the weights", \.effortProgression),
+        Switch("Progression", "Plateau breaker", "Heavy triples when a lift stalls", \.plateauBreaker),
+        Switch("Progression", "AMRAP top sets", "Weeks 3, 7, 11: last main set max reps", \.amrapTopSets),
+        Switch("Progression", "Live adjustments", "Weight changes mid-workout, with Undo", \.liveAdjust),
+        Switch("Progression", "Muscle balancing", "Extra sets for muscles under 10 a week", \.muscleBalance),
+        Switch("The session", "Jumps and speed", "Jumps before the first two leg days; drive up fast", \.powerPrimer),
+        Switch("The session", "Missed-session rescue", "A skipped session's main lift comes along", \.missedRescue),
+        Switch("The session", "Smart warm-up", "Warm-up fitted to the day, time and sore spots", \.smartWarmup),
+        Switch("The session", "Time today", "Fit the session to your minutes", \.timeBox),
+        Switch("The session", "Volume follows your weight", "Losing fast: fewer sets; holding: more", \.trendVolume),
+        Switch("The session", "Lock Screen workout", "Next set and Done on the Lock Screen", \.lockScreenWorkout),
+        Switch("Conditioning", "Finishers sized to the day", "Hard session so far: shorter finisher", \.loadFinisher),
+        Switch("Conditioning", "Interval paces", "Treadmill speed and incline progress", \.intervalPace),
+        Switch("Conditioning", "Heart-rate intervals", "Interval rest follows your heart rate", \.heartIntervals),
+        Switch("Conditioning", "Learn max heart rate", "Raises max HR when you go past it", \.learnMaxHR),
+        Switch("Food and extras", "Nutrition", "Protein and self-adjusting calories", \.nutrition),
+        Switch("Food and extras", "Sunday review", "Weekly review notification", \.weeklyReview),
     ]
 
     private func rule(_ when: String, _ then: String) -> some View {

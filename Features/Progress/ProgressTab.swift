@@ -59,6 +59,8 @@ extension ProgressTab {
         case "standards": StandardsCard()
         case "trophies": TrophiesCard()
         case "recent": RecentSessionsCard()
+        case "easyhard": EasyHardCard()
+        case "longevity": LongevityCard()
         default: EmptyView()
         }
     }
@@ -304,7 +306,7 @@ struct NutritionCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Nutrition.progressText(store.proteinToday, of: a.proteinGrams, unit: "g"))
                             .font(look.number(32)).monospacedDigit()
-                        Text("Protein eaten today").font(.caption).foregroundStyle(look.secondary)
+                        Text("Protein eaten today" + (a.proteinGrams.map { " · about \(Nutrition.perMeal($0)) g a meal" } ?? "")).font(.caption).foregroundStyle(look.secondary)
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {

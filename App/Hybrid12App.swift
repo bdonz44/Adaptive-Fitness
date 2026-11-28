@@ -72,6 +72,7 @@ struct Hybrid12App: App {
         await store.refreshWhoopHistory { [whoop] in await whoop.history() }
         await store.refreshHealthFood { await HealthService.shared.foodDays(since: Date().addingTimeInterval(-60 * 86400)) }
         await store.refreshHealthVO2 { await HealthService.shared.vo2Max(since: Date().addingTimeInterval(-365 * 86400)) }
+        await store.refreshSteps { await HealthService.shared.stepDays(since: Date().addingTimeInterval(-30 * 86400)) }
         store.refreshWidget(recovery: whoop.today?.recovery)
     }
 
@@ -91,6 +92,13 @@ struct Hybrid12App: App {
                     RestTimer.shared.showWorkout()
                     WeeklyReviewNotice.schedule(store.adaptive.weeklyReview)
                     await syncWhoop()
+                }
+                .onChange(of: heart.lastReading) { _, _ in
+                    guard store.adaptive.learnMaxHR,
+                          let new = HeartRate.learnedMax(current: heart.maxHR, samples: Array(heart.samples.suffix(12)), now: Date())
+                    else { return }
+                    heart.maxHR = new
+                    store.learnedMaxNote = "Max heart rate raised to \(new): you went past the old one. Zones follow."
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { Task { await syncWhoop() } }

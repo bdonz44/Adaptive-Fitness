@@ -338,6 +338,7 @@ final class AppStore {
             PainMap.adjust(&built, sore: sore, keep: Set(draft.entries.filter { $0.value.hasCompletedWork }.keys),
                            catalog: catalog, gear: gear)
         }
+        let planned = built
         if adaptive.muscleBalance { MuscleBalance.boost(&built, weekSets: setsBeforeToday(), catalog: catalog) }
         let loggedKeys = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
         CheckIn.apply(weekAdjust, to: &built, keep: loggedKeys)
@@ -345,6 +346,15 @@ final class AppStore {
         if adaptive.loadFinisher, let l = liveLoad, l.start == draft.startedAt {
             SessionLoad.sizeFinisher(&built, load: l.load, target: SessionLoad.target(recovery: recoveryToday), keep: loggedKeys)
         }
+        // Stacked adjustments never move a lift more than one set from its plan.
+        AdjustCap.cap(&built, base: planned)
+        if adaptive.powerPrimer {
+            PowerPrimer.add(&built, state: program, catalog: catalog)
+            PowerPrimer.speedCue(&built)
+        }
+        if adaptive.amrapTopSets { Amrap.mark(&built) }
+        if let r = draft.rescues, !r.isEmpty { Rescue.add(&built, r, catalog: catalog) }
+        SessionOrder.powerFirst(&built, catalog: catalog)
         guard adaptive.timeBox, let budget = draft.timeBudget else { return built }
         let logged = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
         return TimeBox.fit(built, minutes: budget, keep: logged)
@@ -1083,9 +1093,14 @@ final class AppStore {
     /// Skip marks a slot done with no log.
     @discardableResult
     func skip(_ slot: Slot) -> String? {
+        let saved = adaptive.missedRescue ? rescueLift(for: slot) : nil
         let advance = Program.markDone(slot, state: program)
         setProgram(advance.state)
         if slot == draft.slot || !draft.isCurrent(for: program) { resetDraft() }
+        if let saved, advance.finishedWeek == nil, draft.custom == nil {
+            draft.rescues = Array(((draft.rescues ?? []) + [saved]).suffix(2))
+            saveDraft()
+        }
         return advance.message
     }
 
@@ -1639,6 +1654,7 @@ extension AppStore {
         }
         let tier = tiers.isEmpty ? nil : tiers.reduce(0, +) / Double(tiers.count)
         return Fitness.fitnessAge(vo2: vo2, age: age, strengthTier: tier, recovery: latestRecovery?.bpm)
+            .map { $0 + Longevity.ageNudge(longevityTests.last) }
     }
 
     // MARK: Lock Screen workout
@@ -1826,5 +1842,187 @@ extension AppStore {
 
     private func layout(_ key: String, _ cards: [LayoutCard]) -> ScreenLayout {
         (Self.load(ScreenLayout.self, key: key) ?? ScreenLayout(order: [])).fitted(to: cards.map(\.id))
+    }
+}
+
+// MARK: - Research features (Nov 28)
+
+extension AppStore {
+    // MARK: Missed-session rescue and short weeks
+
+    /// The main lift of a session, to save when it's skipped.
+    fileprivate func rescueLift(for slot: Slot) -> RescueLift? {
+        let built = SessionBuilder.build(slot: slot, context: SessionDraft(slot: slot, state: program).context(for: program), catalog: catalog)
+        return Rescue.lift(from: built)
+    }
+
+    /// "Only N days this week": the other open sessions are skipped; their main lifts come along (up to 2).
+    func shortenWeek(to count: Int) -> String {
+        let open = program.order.filter { !program.isDone($0) }
+        let keep = Rescue.keep(open, count: count) { slot in
+            SessionBuilder.build(slot: slot, context: SessionDraft(slot: slot, state: program).context(for: program), catalog: catalog)
+                .items.contains { $0.kind == .main }
+        }
+        let dropped = open.filter { !keep.contains($0) }
+        guard !dropped.isEmpty else { return "Nothing to drop: \(open.count) sessions left this week." }
+        let saved = dropped.compactMap { rescueLift(for: $0) }
+        var state = program
+        for slot in dropped { state = Program.setDone(slot, true, state: state) }
+        setProgram(state)
+        if !draft.hasAnyInput { resetDraft() }
+        if adaptive.missedRescue, !saved.isEmpty {
+            draft.rescues = Array(((draft.rescues ?? []) + saved).suffix(2))
+            saveDraft()
+        }
+        return "This week: \(keep.map { program.slotName($0) }.joined(separator: ", "))." + (saved.isEmpty ? "" : " Main lifts from the others come along.")
+    }
+
+    // MARK: Steps
+
+    var healthStepsConnected: Bool { UserDefaults.standard.bool(forKey: "health.steps") }
+    var stepsByDay: [String: Int] {
+        get { access(keyPath: \.stepsByDay); return Self.load([String: Int].self, key: "health.stepsByDay") ?? [:] }
+        set { withMutation(keyPath: \.stepsByDay) { Self.store(newValue, key: "health.stepsByDay") } }
+    }
+    var stepsToday: Int? { stepsByDay[Habits.dayKey(Date())] }
+    static let stepsTarget = 8000
+
+    func refreshSteps(force: Bool = false, _ fetch: () async -> [Date: Int]?) async {
+        guard force || healthStepsConnected else { return }
+        let key = "health.stepsFetched"
+        if !force, let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 300 { return }
+        guard let days = await fetch() else { return }
+        UserDefaults.standard.set(true, forKey: "health.steps")
+        UserDefaults.standard.set(Date(), forKey: key)
+        var out: [String: Int] = [:]
+        for (d, n) in days { out[Habits.dayKey(d)] = n }
+        stepsByDay = out
+    }
+
+    // MARK: Habit tags
+
+    var habitLog: [String: [Habit]] {
+        get { access(keyPath: \.habitLog); return Self.load([String: [Habit]].self, key: "habits") ?? [:] }
+        set { withMutation(keyPath: \.habitLog) { Self.store(newValue.filter { !$0.value.isEmpty }, key: "habits") } }
+    }
+
+    /// Before noon the tags are for last night; after, for tonight.
+    var habitDay: Date { Calendar.current.component(.hour, from: Date()) < 12 ? Date().addingTimeInterval(-86400) : Date() }
+
+    func toggleHabit(_ h: Habit) {
+        let key = Habits.dayKey(habitDay)
+        var tags = habitLog[key] ?? []
+        if let i = tags.firstIndex(of: h) { tags.remove(at: i) } else { tags.append(h) }
+        habitLog[key] = tags
+    }
+
+    var habitEffects: [(habit: Habit, diff: Int)] { Habits.effects(habitLog, days: whoopDays) }
+
+    // MARK: Longevity tests
+
+    var longevityTests: [LongevityTest] {
+        get { access(keyPath: \.longevityTests); return Self.load([LongevityTest].self, key: "longevity") ?? [] }
+        set { withMutation(keyPath: \.longevityTests) { Self.store(newValue, key: "longevity") } }
+    }
+
+    // MARK: Zone 2 dose this week
+
+    var zoneWeek: (easy: Double, moderate: Double, hard: Double, easyShare: Double?) {
+        var zones = heartLogs.filter { $0.week == program.week }.map(\.heart.zoneSeconds)
+        let logDates = logs.map(\.date)
+        zones += whoopWorkouts.filter { $0.start >= weekStartedAt && WhoopCardio.counts($0, sessionsFinished: logDates) }.map(\.zoneSeconds)
+        return Polarized.summary(zones)
+    }
+
+    // MARK: Backup and export
+
+    /// Everything kept on this phone (settings, goals, notes, tests, layouts...) plus chest/arm measurements.
+    func makeBackup() -> URL? {
+        guard let domain = Bundle.main.bundleIdentifier.flatMap({ UserDefaults.standard.persistentDomain(forName: $0) }) else { return nil }
+        var root: [String: Any] = ["version": 1, "date": Date(), "defaults": domain]
+        if let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first,
+           let m = try? Data(contentsOf: base.appendingPathComponent("Progress/measurements.json")) {
+            root["measurements"] = m
+        }
+        guard let data = try? PropertyListSerialization.data(fromPropertyList: root, format: .binary, options: 0) else { return nil }
+        let name = "Hybrid12-backup-\(Habits.dayKey(Date())).plist"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        do { try data.write(to: url, options: .atomic) } catch { return nil }
+        return url
+    }
+
+    /// Puts a backup back. The app needs a fresh start afterwards to read it all.
+    func restoreBackup(from url: URL) -> Bool {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url),
+              let root = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let defaults = root["defaults"] as? [String: Any] else { return false }
+        for (k, v) in defaults where !k.hasPrefix("Apple") && !k.hasPrefix("NS") { UserDefaults.standard.set(v, forKey: k) }
+        if let m = root["measurements"] as? Data,
+           let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            let folder = base.appendingPathComponent("Progress", isDirectory: true)
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try? m.write(to: folder.appendingPathComponent("measurements.json"), options: .atomic)
+        }
+        return true
+    }
+
+    /// Every logged set as a spreadsheet: date, session, week, exercise, set, weight, reps.
+    func workoutsCSV() -> URL? {
+        let all = (try? context.fetch(FetchDescriptor<StoredLog>(sortBy: [SortDescriptor(\.date)]))) ?? []
+        var rows = ["date,session,week,exercise,set,weight_lb,reps"]
+        let f = ISO8601DateFormatter()
+        func q(_ s: String) -> String { "\"" + s.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }
+        for log in all {
+            guard let entries = Self.decode([String: LoggedItem].self, log.entries) else { continue }
+            for (key, item) in entries.sorted(by: { $0.key < $1.key }) where key != SessionHeart.entryKey {
+                let name = item.exerciseID.flatMap { catalog.exercise($0)?.name } ?? key
+                for (i, s) in item.sets.enumerated() where s.isDone {
+                    rows.append([f.string(from: log.date), q(log.title), String(log.week), q(name), String(i + 1),
+                                 s.weight.map { lb($0) } ?? "", s.reps.map(String.init) ?? ""].joined(separator: ","))
+                }
+            }
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("Hybrid12-workouts-\(Habits.dayKey(Date())).csv")
+        do { try rows.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8) } catch { return nil }
+        return url
+    }
+}
+
+extension AppStore {
+    /// Shown for two days after max heart rate moves.
+    var learnedMaxNote: String? {
+        get {
+            access(keyPath: \.learnedMaxNote)
+            guard let d = UserDefaults.standard.object(forKey: "hr.learnedAt") as? Date,
+                  Date().timeIntervalSince(d) < 2 * 86400 else { return nil }
+            return UserDefaults.standard.string(forKey: "hr.learnedNote")
+        }
+        set {
+            withMutation(keyPath: \.learnedMaxNote) {
+                UserDefaults.standard.set(newValue, forKey: "hr.learnedNote")
+                UserDefaults.standard.set(Date(), forKey: "hr.learnedAt")
+            }
+        }
+    }
+
+    /// Lines for "Why today changed" from the research rules (jumps, AMRAP, rescued lifts, max HR).
+    var todayChanges: [String] {
+        let s = session
+        var out: [String] = []
+        if let jump = s.items.first(where: { $0.key == "jump" }) {
+            out.append("\(jump.name) first: jumps before heavy legs make you faster and stronger.")
+        }
+        let amrap = s.items.filter(\.amrap).map(\.name)
+        if !amrap.isEmpty {
+            out.append("AMRAP week: last set of \(amrap.joined(separator: " and ")) as many good reps as you can. 3+ over the top of the range: double jump next time.")
+        }
+        if let r = draft.rescues, !r.isEmpty, draft.custom == nil {
+            let names = r.compactMap { catalog.exercise($0.exerciseID)?.name }
+            if !names.isEmpty { out.append("Saved from a skipped session: \(names.joined(separator: ", ")) (2 sets at the end).") }
+        }
+        if let note = learnedMaxNote { out.append(note) }
+        return out
     }
 }

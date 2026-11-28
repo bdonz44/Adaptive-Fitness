@@ -54,6 +54,7 @@ struct TodayView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(Theme.accent.opacity(0.2), in: RoundedRectangle(cornerRadius: look.radius))
                     }
+                    SmartWarmUpCard(session: session)
                     if store.draft.startedAt == nil { WorkoutClock() }
                     NowCard(session: session, openFocus: { showFocus = true })
                     if !timer.isActive { CoachCueCard() }

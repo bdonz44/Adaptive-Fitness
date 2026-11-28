@@ -36,12 +36,29 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
     public var loadFinisher: Bool
     /// Accessory volume follows the weight trend (fewer sets losing fast, more when holding/gaining).
     public var trendVolume: Bool
+    /// Jumps before lifting on the first two leg days, and "drive up fast" on main lifts.
+    public var powerPrimer: Bool
+    /// Weeks 3, 7 and 11: the last main-lift set is as many reps as possible.
+    public var amrapTopSets: Bool
+    /// A skipped session's main lift comes back as 2 sets in the next session.
+    public var missedRescue: Bool
+    /// Raise max heart rate when you go past it (zones follow).
+    public var learnMaxHR: Bool
+    /// A warm-up list fitted to the day, the time and any sore spot.
+    public var smartWarmup: Bool
 
     public init(effortProgression: Bool = false, timeBox: Bool = false, reEntry: Bool = false, weeklyReview: Bool = false,
                 nutrition: Bool = false, plateauBreaker: Bool = false, intervalPace: Bool = false,
                 recoveryPicksDay: Bool = false, muscleBalance: Bool = false, heartIntervals: Bool = false,
                 liveAdjust: Bool = false, lockScreenWorkout: Bool = false, weeklyCheckIn: Bool = false,
-                smartRest: Bool = false, loadFinisher: Bool = false, trendVolume: Bool = false) {
+                smartRest: Bool = false, loadFinisher: Bool = false, trendVolume: Bool = false,
+                powerPrimer: Bool = false, amrapTopSets: Bool = false, missedRescue: Bool = false,
+                learnMaxHR: Bool = false, smartWarmup: Bool = false) {
+        self.powerPrimer = powerPrimer
+        self.amrapTopSets = amrapTopSets
+        self.missedRescue = missedRescue
+        self.learnMaxHR = learnMaxHR
+        self.smartWarmup = smartWarmup
         self.loadFinisher = loadFinisher
         self.trendVolume = trendVolume
         self.weeklyCheckIn = weeklyCheckIn
@@ -80,6 +97,11 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
         smartRest = try c.decodeIfPresent(Bool.self, forKey: .smartRest) ?? d.smartRest
         loadFinisher = try c.decodeIfPresent(Bool.self, forKey: .loadFinisher) ?? d.loadFinisher
         trendVolume = try c.decodeIfPresent(Bool.self, forKey: .trendVolume) ?? d.trendVolume
+        powerPrimer = try c.decodeIfPresent(Bool.self, forKey: .powerPrimer) ?? d.powerPrimer
+        amrapTopSets = try c.decodeIfPresent(Bool.self, forKey: .amrapTopSets) ?? d.amrapTopSets
+        missedRescue = try c.decodeIfPresent(Bool.self, forKey: .missedRescue) ?? d.missedRescue
+        learnMaxHR = try c.decodeIfPresent(Bool.self, forKey: .learnMaxHR) ?? d.learnMaxHR
+        smartWarmup = try c.decodeIfPresent(Bool.self, forKey: .smartWarmup) ?? d.smartWarmup
     }
 
     /// Everything off: the web app's rules exactly.
@@ -89,7 +111,9 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
                                                      nutrition: true, plateauBreaker: true, intervalPace: true,
                                                      recoveryPicksDay: true, muscleBalance: true, heartIntervals: true,
                                                      liveAdjust: true, lockScreenWorkout: true, weeklyCheckIn: true,
-                                                     smartRest: true, loadFinisher: true, trendVolume: true)
+                                                     smartRest: true, loadFinisher: true, trendVolume: true,
+                                                     powerPrimer: true, amrapTopSets: true, missedRescue: true,
+                                                     learnMaxHR: true, smartWarmup: true)
 }
 
 /// Effort-based progression (RIR) rules.

@@ -30,6 +30,8 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     public var workEnds: [Date]?
     /// A workout you built: today's session is this instead of the program's (slot R: never counts).
     public var custom: CustomWorkout?
+    /// Main lifts saved from skipped sessions (2 sets each, today).
+    public var rescues: [RescueLift]?
 
     /// A new draft for the running program.
     public init(slot: Slot, state: ProgramState, readiness: Readiness = .normal) {
@@ -312,5 +314,6 @@ extension SessionDraft {
         days = c.lenient(Int.self, .days)
         workEnds = c.lenient([Date].self, .workEnds)
         custom = c.lenient(CustomWorkout.self, .custom)
+        rescues = c.lenient([RescueLift].self, .rescues)
     }
 }

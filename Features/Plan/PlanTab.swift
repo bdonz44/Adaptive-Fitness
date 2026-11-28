@@ -48,6 +48,7 @@ struct PlanTab: View {
                     .buttonStyle(.plain)
                     NextBlockCard()
                     thisWeekCard(week)
+                    ShortWeekCard()
                     weeksCard(week)
                     Card(title: "\(id.phaseName(week.phase)) sessions") {
                         ForEach(sessionLines(week), id: \.self) { line in
@@ -64,6 +65,7 @@ struct PlanTab: View {
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    BackupCard()
                     Card(title: "Web app data") {
                         Text("Bring over your week, weights, sessions, weigh-ins, waist and cardio from the web app's export file.")
                             .font(.subheadline)

@@ -9,12 +9,13 @@ struct AdaptiveNotes: View {
     var body: some View {
         let look = Theme.look
         let day = store.dayNote
-        let balance = store.balanceNotes + store.loadNotes
+        let balance = store.balanceNotes + store.loadNotes + store.todayChanges
         let pain = store.painNotes
         let spots = store.soreSpots
         VStack(alignment: .leading, spacing: 10) {
             if day != nil || !balance.isEmpty || !spots.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
+                    Text("WHY TODAY CHANGED").font(.caption.weight(.bold)).foregroundStyle(look.accent)
                     if let day {
                         Label(day, systemImage: "heart.text.square.fill")
                             .font(.subheadline.weight(.semibold))

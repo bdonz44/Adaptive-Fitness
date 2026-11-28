@@ -48,6 +48,20 @@ final class HealthService {
         }
     }
 
+    /// Daily step totals (iPhone, watch or any app that writes steps).
+    func stepDays(since start: Date) async -> [Date: Int]? {
+        guard HKHealthStore.isHealthDataAvailable(),
+              let steps = HKQuantityType.quantityType(forIdentifier: .stepCount) else { return nil }
+        do {
+            try await store.requestAuthorization(toShare: [], read: [steps])
+            let sums = try await dailySums(steps, unit: .count(), from: Calendar.current.startOfDay(for: start))
+            return sums.mapValues { Int($0.rounded()) }
+        } catch {
+            print("Could not read steps from Health: \(error)")
+            return nil
+        }
+    }
+
     private func dailySums(_ type: HKQuantityType, unit: HKUnit, from anchor: Date) async throws -> [Date: Double] {
         let predicate = HKQuery.predicateForSamples(withStart: anchor, end: Date())
         let query = HKStatisticsCollectionQueryDescriptor(predicate: .quantitySample(type: type, predicate: predicate),

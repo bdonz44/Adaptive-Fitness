@@ -79,6 +79,7 @@ struct HomeView: View {
         case "calendar": heatmap
         case "trends": liftTrends
         case "since": sinceStart
+        case "habits": HabitsCard()
         default: EmptyView()
         }
     }
@@ -215,6 +216,13 @@ struct HomeView: View {
             Tile(id: "cardio", value: "\(store.cardioThisWeek)/\(Program.cardioGoalMinutes)", label: "Cardio min this week",
                  icon: "figure.run", good: store.cardioThisWeek >= Program.cardioGoalMinutes),
         ]
+        if let steps = store.stepsToday {
+            out.append(Tile(id: "steps", value: steps.formatted(), label: "Steps today (goal \(AppStore.stepsTarget.formatted()))",
+                            icon: "shoeprints.fill", good: steps >= AppStore.stepsTarget))
+        } else if !store.healthStepsConnected {
+            out.append(Tile(id: "steps", value: "–", label: "Steps · tap to connect Apple Health", icon: "shoeprints.fill",
+                            tap: { Task { await store.refreshSteps(force: true) { await HealthService.shared.stepDays(since: Date().addingTimeInterval(-30 * 86400)) } } }))
+        }
         if let p = store.nutritionAdvice?.proteinGrams {
             out.append(Tile(id: "protein", value: "\(store.proteinToday)/\(p) g", label: "Protein eaten · tap to log",
                             icon: "fork.knife", good: store.proteinToday >= p, tap: { logFood = true }))
@@ -230,7 +238,7 @@ struct HomeView: View {
         }
         out.append(Tile(id: "sessions", value: "\(store.sessionsLoggedTotal)", label: "Sessions logged all time", icon: "checkmark.seal.fill"))
         out.append(Tile(id: "streak", value: "\(store.streak)", label: "Full weeks in a row", icon: "flame.fill"))
-        return Array(out.prefix(4))
+        return Array(out.prefix(out.count >= 6 ? 6 : 4))
     }
 
     private var scoreboard: some View {
