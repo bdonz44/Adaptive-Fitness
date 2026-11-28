@@ -285,7 +285,7 @@ struct HardMinutesCard: View {
                         }
                 }
                 .frame(height: 150)
-                Text("Time at 80%+ of max heart rate, from WHOOP or live heart rate. This is the work that raises VO2 max; 4×4 days add about 16 minutes each.")
+                Text("Time at 80%+ of max heart rate each week (labelled by the week's first workout), from WHOOP or live heart rate. This is the work that raises VO2 max; 4×4 days add about 16 minutes each.")
                     .font(.caption).foregroundStyle(Theme.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

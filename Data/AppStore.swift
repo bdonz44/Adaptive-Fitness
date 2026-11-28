@@ -1015,7 +1015,13 @@ final class AppStore {
 
     /// Zone 4-5 minutes per week in the running program, oldest first (last 8 weeks with any).
     var hardMinutesByWeek: [(label: String, minutes: Double)] {
-        SessionHeart.hardMinutesByWeek(heartLogs).suffix(8).map { (label: "Wk \(displayWeek($0.week))", minutes: $0.minutes) }
+        // Labelled by the date the week started: program weeks restart at 1 after a switch.
+        let starts = Dictionary(weekLogs.map { ($0.week, $0.date) }, uniquingKeysWith: min)
+        return SessionHeart.hardMinutesByWeek(heartLogs).suffix(8).map { w in
+            let label = w.week == program.week ? "This wk"
+                : starts[w.week].map { $0.formatted(.dateTime.month(.abbreviated).day()) } ?? "Wk \(displayWeek(w.week))"
+            return (label: label, minutes: w.minutes)
+        }
     }
 
     /// Clears today's logging but keeps the slot and readiness.
