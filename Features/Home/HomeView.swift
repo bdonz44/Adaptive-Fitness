@@ -10,6 +10,7 @@ struct HomeView: View {
     @State private var logFood = false
     @State private var quick: QuickAction?
     @State private var askCoach = false
+    @State private var buildOwn = false
 
     enum QuickAction: String, Identifiable { case weight, cardio, time; var id: String { rawValue } }
 
@@ -25,6 +26,13 @@ struct HomeView: View {
                     ReadinessRing()
                     weekStrip
                     quickActions
+                    Button { buildOwn = true } label: {
+                        Label("Build your own workout", systemImage: "square.and.pencil")
+                            .font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(look.accent)
                     scoreboard
                     LiftedCard()
                     coachLine
@@ -40,6 +48,7 @@ struct HomeView: View {
             .toolbar(.hidden, for: .navigationBar)
             .onAppear { store.refreshWidget(recovery: whoop.today?.recovery) }
             .sheet(isPresented: $askCoach) { CoachChatView() }
+            .sheet(isPresented: $buildOwn) { CustomWorkoutView(onStart: go) }
             .sheet(isPresented: $logFood) { FoodLogSheet() }
             .sheet(item: $quick) { action in
                 switch action {

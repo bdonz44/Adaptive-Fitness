@@ -5,6 +5,8 @@ import Hybrid12Engine
 struct CustomWorkoutView: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Called after a workout is started (Home uses it to jump to Today).
+    var onStart: () -> Void = {}
     @State private var editing: CustomWorkout?
     @State private var confirmStart: CustomWorkout?
 
@@ -54,7 +56,7 @@ struct CustomWorkoutView: View {
                                 isPresented: Binding(get: { confirmStart != nil }, set: { if !$0 { confirmStart = nil } }),
                                 titleVisibility: .visible) {
                 Button("Start", role: .destructive) {
-                    if let w = confirmStart { store.startCustom(w); dismiss() }
+                    if let w = confirmStart { store.startCustom(w); dismiss(); onStart() }
                     confirmStart = nil
                 }
             }
@@ -62,7 +64,7 @@ struct CustomWorkoutView: View {
     }
 
     private func start(_ w: CustomWorkout) {
-        if store.draft.hasAnyInput { confirmStart = w } else { store.startCustom(w); dismiss() }
+        if store.draft.hasAnyInput { confirmStart = w } else { store.startCustom(w); dismiss(); onStart() }
     }
 }
 
