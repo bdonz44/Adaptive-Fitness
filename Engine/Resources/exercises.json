@@ -137,6 +137,9 @@
     { "id": "dbpullover", "name": "DB Pullover", "category": "lats", "eq": "db", "unit": "reps", "side": false, "cue": "Across or along the bench, one dumbbell over the chest, lower it back behind the head with soft elbows, pull back with the lats." },
     { "id": "ropewaves", "name": "Rope Alternating Waves", "category": "ropes", "eq": "bw", "unit": "sec", "side": false, "cue": "Athletic stance, hips back, alternate arms fast. Waves reach the anchor." },
     { "id": "ropeslams", "name": "Rope Double Slams", "category": "ropes", "eq": "bw", "unit": "sec", "side": false, "cue": "Both arms up overhead, slam the ropes down hard, use the hips. Reset and repeat." },
-    { "id": "ropecircles", "name": "Rope Outside Circles", "category": "ropes", "eq": "bw", "unit": "sec", "side": false, "cue": "Draw big circles outward with both arms. Shoulders down, core braced." }
+    { "id": "ropecircles", "name": "Rope Outside Circles", "category": "ropes", "eq": "bw", "unit": "sec", "side": false, "cue": "Draw big circles outward with both arms. Shoulders down, core braced." },
+    { "id": "pogohop", "name": "Pogo Hops", "category": "jumps", "eq": "bw", "unit": "reps", "side": false, "cue": "Small fast bounces off the balls of the feet, knees nearly straight, stiff ankles. Quick off the ground." },
+    { "id": "squatjump", "name": "Squat Jump", "category": "jumps", "eq": "bw", "unit": "reps", "side": false, "cue": "Quarter squat, jump as high as you can, land softly in the same spot and reset each rep." },
+    { "id": "splitjump", "name": "Split Squat Jump", "category": "jumps", "eq": "bw", "unit": "reps", "side": true, "cue": "From a split stance, jump straight up and land in the same stance. Soft landings; stop when height drops." }
   ]
 }

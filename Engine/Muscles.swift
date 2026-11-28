@@ -53,7 +53,7 @@ public enum MuscleMap {
         "row": [.back: 1, .lats: 0.5, .biceps: 0.5], "quad": [.quads: 1, .glutes: 0.5], "hinge": [.hamstrings: 1, .glutes: 0.5],
         "core": [.core: 1], "abs": [.core: 1], "full": [.quads: 0.5, .shoulders: 0.5], "trx": [.core: 1],
         "power": [.glutes: 1], "pull": [.lats: 1, .biceps: 0.5],
-        "lats": [.lats: 1, .back: 0.5], "landmine": [.core: 0.5], "ropes": [.shoulders: 0.5, .core: 0.5], "hold": [.core: 1],
+        "lats": [.lats: 1, .back: 0.5], "landmine": [.core: 0.5], "ropes": [.shoulders: 0.5, .core: 0.5], "hold": [.core: 1], "jumps": [.quads: 0.5, .glutes: 0.5],
     ]
 
     public static func work(_ ex: Exercise) -> [Muscle: Double] {

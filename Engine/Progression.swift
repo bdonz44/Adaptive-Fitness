@@ -233,6 +233,10 @@ public enum Progression {
         if reading.hitAll {
             rec.fails = 0
             rec.holds = 0
+            if item.amrap && reading.topReps >= item.high + 3 {
+                rec.workingWeight = Suggestions.clamp(used + inc * 2, equipment: eq, gear: gear, id: item.exerciseID)
+                return "Top set: \(reading.topReps - item.high) reps over the target. Double jump."
+            }
             if eq == .db && !gear.dumbbells.isEmpty && used >= gear.dumbbellMax {
                 rec.workingWeight = gear.dumbbellMax
                 return maxDumbbellNote

@@ -76,7 +76,8 @@ public enum PainMap {
         "main": [.shoulder, .elbow, .wrist, .lowerBack, .hip, .knee], "hinge": [.lowerBack, .hip], "quad": [.knee, .hip],
         "delt": [.shoulder], "chest": [.shoulder, .elbow], "bicep": [.elbow, .wrist], "tricep": [.elbow],
         "row": [.elbow], "full": [.shoulder, .knee, .wrist], "power": [.wrist, .shoulder, .elbow, .lowerBack, .knee],
-        "pull": [.shoulder, .elbow], "core": [], "abs": [], "trx": [.shoulder],
+        "pull": [.shoulder, .elbow], "core": [], "abs": [], "trx": [.shoulder], "jumps": [.knee, .ankle, .hip],
+        "hold": [.wrist], "landmine": [.shoulder], "lats": [.shoulder, .elbow], "ropes": [.shoulder, .elbow],
     ]
 
     /// Swaps today's lifts that load a sore area for ones that don't (and that your gear allows);
