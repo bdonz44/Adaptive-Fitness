@@ -106,7 +106,7 @@ struct SmartCoachingView: View {
                         rule("Grinder or short of the reps", "+30% (up to 1 min)")
                         rule("Easy at the top of the range", "−25%")
                         rule("Main lifts", "never under 2 min")
-                        rule("Accessories, strap on", "ends when HR < 65% of max")
+                        rule("Accessories, strap on", "ends 5 sec after HR < 65% of max")
                     }
                     Text("The heart-rate early end only comes after 60% of the rest, and only for accessories. The Lock Screen shows why a rest changed.")
                         .font(.caption).foregroundStyle(look.secondary)

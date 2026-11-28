@@ -48,6 +48,18 @@ final class RestTimer {
         publish()
     }
 
+    /// Heart rate is back down: say so, then finish in a few seconds (the normal end sound still plays).
+    /// Runs once per rest; +30 afterwards still works.
+    func endEarly(reason: String, in seconds: TimeInterval = 5) {
+        guard let end = endDate, endsOnHeart else { return }
+        endsOnHeart = false
+        let soon = Date().addingTimeInterval(seconds)
+        guard soon < end else { return }
+        label = reason
+        endDate = soon
+        publish()
+    }
+
     func addThirty() {
         guard let end = endDate else { return }
         // If it already hit zero, +30 counts from now.

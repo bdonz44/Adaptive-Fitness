@@ -141,8 +141,9 @@ struct TodayView: View {
                 guard store.adaptive.smartRest, timer.isActive, timer.endsOnHeart,
                       RestRules.recovered(bpm: heart.freshBPM(at: now), max: heart.maxHR,
                                           elapsed: now.timeIntervalSince(timer.startDate), total: timer.total) else { return }
-                timer.done()
-                banner = "Heart rate's back down. Next set."
+                // Say it on the rest screen and Lock Screen, then end 5 seconds later.
+                timer.endEarly(reason: "Heart rate's back down: next set in 5")
+                banner = "Rest ended early: heart rate was back down. Turn this off in Smart coaching > Smarter rest."
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         }
