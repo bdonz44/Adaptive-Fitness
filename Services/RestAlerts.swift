@@ -74,7 +74,7 @@ final class RestAlerts {
         let transition = "Transition to "
         content.body = label.hasPrefix(transition)
             ? "Time for \(label.dropFirst(transition.count))."
-            : "\(label) is over."
+            : label.hasPrefix("Heart rate") ? "Heart rate's back down. Next set." : "\(label) is over."
         content.sound = .default
         let request = UNNotificationRequest(identifier: Self.notificationID, content: content,
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false))
