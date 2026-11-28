@@ -66,6 +66,30 @@ struct SmartCoachingView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
+                Card(title: "Weekly check-in") {
+                    Toggle(isOn: $store.adaptive.weeklyCheckIn) {
+                        Text("Three taps at the start of each week").font(.headline)
+                    }
+                    Text("Sleep, stress and soreness. Any answer at the bottom, or a low average: accessories one set lighter and no finishers that week (main lifts stay). All good: one extra set on each main lift (not on back-off weeks or light days). Anything already logged stays as it is.")
+                        .font(.subheadline).foregroundStyle(look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Card(title: "Smarter rest") {
+                    Toggle(isOn: $store.adaptive.smartRest) {
+                        Text("Rest follows the set").font(.headline)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        rule("Grinder or short of the reps", "+30% (up to 1 min)")
+                        rule("Easy at the top of the range", "−25%")
+                        rule("Main lifts", "never under 2 min")
+                        rule("Accessories, strap on", "ends when HR < 65% of max")
+                    }
+                    Text("The heart-rate early end only comes after 60% of the rest, and only for accessories. The Lock Screen shows why a rest changed.")
+                        .font(.caption).foregroundStyle(look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
                 Card(title: "Live adjustments") {
                     Toggle(isOn: $store.adaptive.liveAdjust) {
                         Text("Change the weight mid-workout").font(.headline)

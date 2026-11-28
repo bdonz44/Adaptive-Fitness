@@ -25,15 +25,27 @@ enum SetTick {
         guard ticking else { store.clearCoachCue(); return }
         store.carryForward(item, from: index)
         store.coachAfterSet(item, set: index, effort: effort, in: session)
-        startRest(after: item, in: session, timer: timer)
+        let done = store.entry(item.key).sets
+        startRest(after: item, in: session, timer: timer, store: store,
+                  reps: index < done.count ? done[index].reps : reps, effort: effort)
     }
 
-    static func startRest(after item: SessionItem, in session: Session, timer: RestTimer) {
+    /// Superset partners get the 20 sec transition. Otherwise the item's rest, adjusted by smart rest:
+    /// longer after a grinder or a short set, shorter after an easy top-of-range set.
+    static func startRest(after item: SessionItem, in session: Session, timer: RestTimer, store: AppStore,
+                          reps: Int?, effort: CoachCues.Effort?) {
         if item.startsPair,
            let partner = session.items.first(where: { $0.pair == item.pair && $0.position == 1 }) {
             timer.start(seconds: RestTimer.transitionSeconds, label: "Transition to \(partner.name)")
-        } else {
-            timer.start(seconds: item.restSeconds, label: "Rest")
+            return
         }
+        guard store.adaptive.smartRest else {
+            timer.start(seconds: item.restSeconds, label: "Rest")
+            return
+        }
+        let r = RestRules.seconds(base: item.restSeconds, isMain: item.kind == .main, reps: reps,
+                                  low: item.low, high: item.high, effort: effort)
+        timer.start(seconds: r.seconds, label: r.reason.map { "Rest · \($0)" } ?? "Rest",
+                    endsOnHeart: item.kind != .main && item.isLift)
     }
 }

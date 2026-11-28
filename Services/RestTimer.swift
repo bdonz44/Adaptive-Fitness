@@ -36,9 +36,13 @@ final class RestTimer {
     /// Full length of the current rest, for progress rings.
     var total: TimeInterval { endDate.map { $0.timeIntervalSince(startDate) } ?? 0 }
 
-    func start(seconds: Int, label: String) {
+    /// This rest may end early once heart rate is back down (accessory rests with smart rest on).
+    private(set) var endsOnHeart = false
+
+    func start(seconds: Int, label: String, endsOnHeart: Bool = false) {
         guard seconds > 0 else { return }
         self.label = label
+        self.endsOnHeart = endsOnHeart
         startDate = Date()
         endDate = startDate.addingTimeInterval(TimeInterval(seconds))
         publish()

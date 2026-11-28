@@ -329,6 +329,7 @@ final class AppStore {
                            catalog: catalog, gear: gear)
         }
         if adaptive.muscleBalance { MuscleBalance.boost(&built, weekSets: setsBeforeToday(), catalog: catalog) }
+        CheckIn.apply(weekAdjust, to: &built, keep: Set(draft.entries.filter { $0.value.hasCompletedWork }.keys))
         guard adaptive.timeBox, let budget = draft.timeBudget else { return built }
         let logged = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
         return TimeBox.fit(built, minutes: budget, keep: logged)
@@ -1727,5 +1728,38 @@ extension AppStore {
     func leaveCustom() {
         guard draft.custom != nil else { return }
         resetDraft()
+    }
+}
+
+// MARK: - Weekly check-in (Nov 28)
+
+extension AppStore {
+    var checkIns: [WeeklyCheckIn] {
+        get { access(keyPath: \.checkIns); return Self.load([WeeklyCheckIn].self, key: "checkins") ?? [] }
+        set { withMutation(keyPath: \.checkIns) { Self.store(Array(newValue.suffix(60)), key: "checkins") } }
+    }
+
+    /// This program week's answers, if given.
+    var currentCheckIn: WeeklyCheckIn? { checkIns.last { $0.week == program.week } }
+
+    /// What this week's answers do to every session (normal when off or not answered).
+    var weekAdjust: WeekAdjust {
+        guard adaptive.weeklyCheckIn, let c = currentCheckIn else { return .normal }
+        return CheckIn.adjust(c)
+    }
+
+    /// Ask until answered or skipped for this week.
+    var needsCheckIn: Bool {
+        adaptive.weeklyCheckIn && currentCheckIn == nil
+            && !UserDefaults.standard.bool(forKey: "checkin.skipped.\(program.week)")
+    }
+
+    func saveCheckIn(sleep: Int, stress: Int, soreness: Int) {
+        checkIns.removeAll { $0.week == program.week }
+        checkIns.append(WeeklyCheckIn(week: program.week, sleep: sleep, stress: stress, soreness: soreness, date: Date()))
+    }
+
+    func skipCheckIn() {
+        withMutation(keyPath: \.checkIns) { UserDefaults.standard.set(true, forKey: "checkin.skipped.\(program.week)") }
     }
 }

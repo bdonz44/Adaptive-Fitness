@@ -45,6 +45,7 @@ struct TodayView: View {
                     SlotChips()
                     if !look.readinessFirst { ReadinessPicker() }
                     if store.adaptive.timeBox { TimeTodayPicker(session: session) }
+                    WeeklyCheckInCard()
                     AdaptiveNotes()
                     if let banner {
                         Text(banner)
@@ -127,6 +128,16 @@ struct TodayView: View {
             }
             .onChange(of: timer.isActive) { _, active in
                 if !active { showRest = false }
+            }
+            // Smart rest: an accessory rest ends once heart rate is back down.
+            .onChange(of: heart.lastReading) { _, _ in
+                let now = Date()
+                guard store.adaptive.smartRest, timer.isActive, timer.endsOnHeart,
+                      RestRules.recovered(bpm: heart.freshBPM(at: now), max: heart.maxHR,
+                                          elapsed: now.timeIntervalSince(timer.startDate), total: timer.total) else { return }
+                timer.done()
+                banner = "Heart rate's back down. Next set."
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
             }
         }
     }

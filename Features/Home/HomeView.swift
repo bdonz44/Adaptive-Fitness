@@ -21,6 +21,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     greeting
+                    WeeklyCheckInCard()
                     missionCard(session)
                     ReadinessRing()
                     weekStrip
