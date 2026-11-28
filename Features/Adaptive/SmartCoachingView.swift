@@ -10,9 +10,28 @@ struct SmartCoachingView: View {
         let look = Theme.look
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Extra rules on top of the program. Each one can be turned off, and the program's own rules take over.")
+                Text("Extra rules on top of the program. Each one can be turned off, and the program's own rules take over. How each works is further down.")
                     .font(.subheadline).foregroundStyle(look.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                Card(title: "All switches") {
+                    HStack {
+                        Text("\(Self.switches.filter { store.adaptive[keyPath: $0.path] }.count) of \(Self.switches.count) on")
+                            .font(.subheadline).foregroundStyle(look.secondary)
+                        Spacer()
+                        Button("All on") { store.adaptive = .starting }.font(.subheadline.weight(.semibold))
+                        Button("All off") { store.adaptive = .off }.font(.subheadline.weight(.semibold))
+                    }
+                    ForEach(Self.switches) { s in
+                        Toggle(isOn: Binding(get: { store.adaptive[keyPath: s.path] },
+                                             set: { store.adaptive[keyPath: s.path] = $0 })) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(s.title).font(.subheadline.weight(.semibold))
+                                Text(s.detail).font(.caption).foregroundStyle(look.secondary)
+                            }
+                        }
+                    }
+                }
 
                 Card(title: "Effort counts") {
                     Toggle(isOn: $store.adaptive.effortProgression) {
@@ -184,6 +203,34 @@ struct SmartCoachingView: View {
         .background(look.background)
         .navigationTitle("Smart coaching")
     }
+
+    /// Every switch, in one list.
+    struct Switch: Identifiable {
+        let title: String
+        let detail: String
+        let path: WritableKeyPath<AdaptiveSettings, Bool>
+        var id: String { title }
+        init(_ title: String, _ detail: String, _ path: WritableKeyPath<AdaptiveSettings, Bool>) {
+            self.title = title; self.detail = detail; self.path = path
+        }
+    }
+
+    static let switches: [Switch] = [
+        Switch("Weekly check-in", "Sleep, stress, soreness shape the week", \.weeklyCheckIn),
+        Switch("Recovery picks the day", "Red WHOOP recovery moves a hard day back", \.recoveryPicksDay),
+        Switch("Smarter rest", "Rest follows the set and your heart rate", \.smartRest),
+        Switch("Live adjustments", "Weight changes mid-workout, with Undo", \.liveAdjust),
+        Switch("Effort counts", "Easy / Solid / Grinder move the weights", \.effortProgression),
+        Switch("Plateau breaker", "Heavy triples when a lift stalls", \.plateauBreaker),
+        Switch("Muscle balancing", "Extra sets for muscles under 10 a week", \.muscleBalance),
+        Switch("Interval paces", "Treadmill speed and incline progress", \.intervalPace),
+        Switch("Heart-rate intervals", "Interval rest follows your heart rate", \.heartIntervals),
+        Switch("Coming back", "Lighter sessions after time off", \.reEntry),
+        Switch("Time today", "Fit the session to your minutes", \.timeBox),
+        Switch("Lock Screen workout", "Next set and Done on the Lock Screen", \.lockScreenWorkout),
+        Switch("Nutrition", "Protein and self-adjusting calories", \.nutrition),
+        Switch("Sunday review", "Weekly review notification", \.weeklyReview),
+    ]
 
     private func rule(_ when: String, _ then: String) -> some View {
         HStack(alignment: .firstTextBaseline) {

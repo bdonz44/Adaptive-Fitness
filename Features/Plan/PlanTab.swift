@@ -11,10 +11,9 @@ struct PlanTab: View {
     @State private var confirmStartOverAgain = false
 
     private var smartDetail: String {
-        let on = [store.adaptive.effortProgression ? "Effort" : nil, store.adaptive.timeBox ? "Time today" : nil,
-                  store.adaptive.reEntry ? "Coming back" : nil, store.adaptive.nutrition ? "Nutrition" : nil,
-                  store.adaptive.weeklyReview ? "Review" : nil].compactMap { $0 }
-        return on.isEmpty ? "All off" : on.joined(separator: " · ") + " on"
+        let all = SmartCoachingView.switches
+        let on = all.filter { store.adaptive[keyPath: $0.path] }.count
+        return on == 0 ? "All off" : "\(on) of \(all.count) on · tap to switch any off"
     }
 
     var body: some View {
