@@ -50,6 +50,7 @@ struct BodyMap: View {
       + pair(42.5, 163, 12, 34, nil)                                                   // calves
       + [poly([(34, 30), (66, 30), (64, 48), (58, 75), (42, 75), (36, 48)], .back),
          r(43, 74, 14, 8, 3, .core)]                                                   // lower back
+      + pair(37, 55, 9, 24, .lats)
       + pair(29, 36, 18, 16, .shoulders)
       + pair(24, 56, 11, 26, .triceps)
       + pair(43, 91, 16, 16, .glutes)

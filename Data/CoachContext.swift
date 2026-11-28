@@ -55,6 +55,9 @@ extension AppStore {
         if gear.bench { g.append("bench") }
         if gear.trx { g.append("TRX") }
         if gear.pullupBar { g.append("pull-up bar") }
+        if gear.landmine { g.append("landmine") }
+        if gear.ropes { g.append("battle ropes") }
+        if !gear.carrySpace { g.append("garage: no room for carries") }
         if gear.bag { g.append("heavy bag") }
         if gear.treadmill { g.append("treadmill") }
         return g.joined(separator: ", ")

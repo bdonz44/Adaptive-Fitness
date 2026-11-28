@@ -63,6 +63,11 @@ public enum PainMap {
         "pullup": [.shoulder, .elbow], "chinup": [.shoulder, .elbow],
         "pausesquat": [.knee, .hip, .lowerBack], "pausebench": [.shoulder, .elbow, .wrist], "cgbench": [.elbow, .wrist, .shoulder],
         "deficitdl": [.lowerBack, .hip], "cleanpull": [.lowerBack, .hip, .wrist],
+        "suitcasehold": [.wrist], "farmerhold": [.wrist],
+        "lmpress": [.shoulder, .elbow], "lmsquat": [.knee, .hip], "lmrdl": [.lowerBack, .hip], "lmrotation": [.lowerBack, .shoulder],
+        "lmlunge": [.knee, .hip], "lmthruster": [.knee, .shoulder], "lmrow": [.lowerBack, .elbow], "lmmeadows": [.elbow, .shoulder],
+        "dbpullover": [.shoulder, .elbow], "ropewaves": [.shoulder, .elbow], "ropeslams": [.shoulder, .lowerBack],
+        "ropecircles": [.shoulder],
         "powerclean": [.wrist, .shoulder, .elbow, .lowerBack, .knee], "hangclean": [.wrist, .shoulder, .elbow, .lowerBack],
         "powersnatch": [.wrist, .shoulder, .lowerBack, .knee], "hangsnatch": [.wrist, .shoulder, .lowerBack],
     ]

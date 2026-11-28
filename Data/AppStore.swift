@@ -86,6 +86,14 @@ final class AppStore {
             if let d = try? JSONEncoder().encode(gear) { UserDefaults.standard.set(d, forKey: "gearProfile") }
             UserDefaults.standard.set(true, forKey: migrated)
         }
+        // Nov 28: a garage gym with a landmine and no room to walk carries. Once; Plan > Equipment changes it.
+        let garage = "gear.garageLandmine.set"
+        if !UserDefaults.standard.bool(forKey: garage) {
+            gear.landmine = true
+            gear.carrySpace = false
+            if let d = try? JSONEncoder().encode(gear) { UserDefaults.standard.set(d, forKey: "gearProfile") }
+            UserDefaults.standard.set(true, forKey: garage)
+        }
         return gear
     }
 

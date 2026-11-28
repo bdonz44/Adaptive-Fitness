@@ -3,7 +3,7 @@ import Foundation
 /// Hard sets per muscle per week. 10-20 is the range research ties to growth (Schoenfeld 2016,
 /// Baz-Valle 2022). A set counts 1 for the main muscle and 0.5 for helpers.
 public enum Muscle: String, CaseIterable, Codable, Sendable {
-    case chest, shoulders, back, biceps, triceps, quads, hamstrings, glutes, core
+    case chest, shoulders, back, lats, biceps, triceps, quads, hamstrings, glutes, core
 
     public var name: String { rawValue.capitalized }
 }
@@ -26,7 +26,7 @@ public enum MuscleMap {
         "burpee": [.chest: 0.5, .quads: 0.5], "pushup": [.chest: 1, .triceps: 0.5], "deficitpu": [.chest: 1, .triceps: 0.5],
         "cgpushup": [.triceps: 1, .chest: 0.5], "renegade": [.back: 1, .core: 0.5],
         "trxrow": [.back: 1, .biceps: 0.5], "trxsarow": [.back: 1, .biceps: 0.5], "trxhighrow": [.back: 1, .shoulders: 0.5],
-        "trxpowerpull": [.back: 1, .core: 0.5], "trxfacepull": [.shoulders: 1, .back: 0.5], "trxyfly": [.shoulders: 1, .back: 0.5],
+"trxfacepull": [.shoulders: 1, .back: 0.5], "trxyfly": [.shoulders: 1, .back: 0.5],
         "trxtfly": [.shoulders: 1, .back: 0.5], "trxpress": [.chest: 1, .triceps: 0.5], "trxpushup": [.chest: 1, .core: 0.5],
         "trxchestfly": [.chest: 1], "trxatomic": [.chest: 1, .core: 1], "trxcurl": [.biceps: 1], "trxtricep": [.triceps: 1],
         "trxsquat": [.quads: 1, .glutes: 0.5], "trxpistol": [.quads: 1, .glutes: 0.5], "trxlunge": [.quads: 1, .glutes: 0.5],
@@ -36,7 +36,13 @@ public enum MuscleMap {
         "powersnatch": [.glutes: 1, .shoulders: 0.5, .back: 0.5], "hangsnatch": [.glutes: 1, .shoulders: 0.5, .back: 0.5],
         "dbhangclean": [.glutes: 1, .back: 0.5], "dbsnatch": [.glutes: 1, .shoulders: 0.5], "kbclean": [.glutes: 1, .back: 0.5],
         "kbsnatch": [.glutes: 1, .shoulders: 0.5], "getup": [.core: 1, .shoulders: 0.5], "kbwindmill": [.core: 1, .shoulders: 0.5],
-        "pullup": [.back: 1, .biceps: 0.5], "chinup": [.back: 1, .biceps: 1], "suitcase": [.core: 1],
+        "pullup": [.lats: 1, .back: 0.5, .biceps: 0.5], "chinup": [.lats: 1, .biceps: 1], "suitcase": [.core: 1],
+        "suitcasehold": [.core: 1], "farmerhold": [.back: 0.5, .core: 0.5],
+        "lmpress": [.shoulders: 1, .chest: 0.5, .triceps: 0.5], "lmsquat": [.quads: 1, .glutes: 0.5],
+        "lmrdl": [.hamstrings: 1, .glutes: 1], "lmrotation": [.core: 1, .shoulders: 0.5], "lmlunge": [.quads: 1, .glutes: 1],
+        "lmthruster": [.quads: 1, .shoulders: 1], "lmrow": [.back: 1, .lats: 1, .biceps: 0.5],
+        "lmmeadows": [.lats: 1, .back: 0.5, .biceps: 0.5], "dbpullover": [.lats: 1, .chest: 0.5],
+        "trxpowerpull": [.lats: 1, .core: 0.5],
         "pausesquat": [.quads: 1, .glutes: 0.5, .core: 0.5], "pausebench": [.chest: 1, .triceps: 0.5, .shoulders: 0.5],
         "cgbench": [.triceps: 1, .chest: 0.5], "deficitdl": [.hamstrings: 1, .glutes: 1, .back: 0.5],
         "cleanpull": [.glutes: 1, .hamstrings: 0.5, .back: 1],
@@ -44,9 +50,10 @@ public enum MuscleMap {
 
     static let byCategory: [String: Work] = [
         "chest": [.chest: 1, .triceps: 0.5], "delt": [.shoulders: 1], "bicep": [.biceps: 1], "tricep": [.triceps: 1],
-        "row": [.back: 1, .biceps: 0.5], "quad": [.quads: 1, .glutes: 0.5], "hinge": [.hamstrings: 1, .glutes: 0.5],
+        "row": [.back: 1, .lats: 0.5, .biceps: 0.5], "quad": [.quads: 1, .glutes: 0.5], "hinge": [.hamstrings: 1, .glutes: 0.5],
         "core": [.core: 1], "abs": [.core: 1], "full": [.quads: 0.5, .shoulders: 0.5], "trx": [.core: 1],
-        "power": [.glutes: 1], "pull": [.back: 1, .biceps: 0.5],
+        "power": [.glutes: 1], "pull": [.lats: 1, .biceps: 0.5],
+        "lats": [.lats: 1, .back: 0.5], "landmine": [.core: 0.5], "ropes": [.shoulders: 0.5, .core: 0.5], "hold": [.core: 1],
     ]
 
     public static func work(_ ex: Exercise) -> [Muscle: Double] {

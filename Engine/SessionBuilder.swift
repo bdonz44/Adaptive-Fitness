@@ -315,6 +315,11 @@ public enum SessionBuilder {
         "pullup": ["trxrow", "dbrow"], "chinup": ["trxrow", "dbrow"],
         "pausesquat": ["gobletsq", "bulgarian", "trxsquat"], "pausebench": ["dbfloor", "pushup"], "cgbench": ["dbfloor", "cgpushup"],
         "deficitdl": ["slrdl", "kbswingh"], "cleanpull": ["kbswingh", "dbhangclean"],
+        "suitcase": ["suitcasehold", "sideplank"], "bearcrawl": ["bearhold", "plank"],
+        "lmpress": ["dbpress", "arnold"], "lmsquat": ["gobletsq"], "lmrdl": ["rdl", "slrdl"], "lmrotation": ["woodchop", "russiantwist"],
+        "lmlunge": ["revlunge", "splitsq"], "lmthruster": ["thruster", "kbcp"], "lmrow": ["bbrow", "dbrow", "trxrow"],
+        "lmmeadows": ["dbrow", "trxsarow"], "dbpullover": ["trxpowerpull", "pullup"],
+        "ropewaves": ["burpee"], "ropeslams": ["burpee"], "ropecircles": ["shouldertap"],
     ]
 
     /// Replaces planned lifts that need gear you don't own (stand-ins first, then the same category).
@@ -335,6 +340,14 @@ public enum SessionBuilder {
                 new.unit = pick.unit
                 new.side = pick.side
                 new.detail = pick.cue
+                if pick.unit != item.unit {
+                    // e.g. a 40-yard carry becomes a timed hold
+                    switch pick.unit {
+                    case .sec: (new.low, new.high) = (30, 45)
+                    case .yd: (new.low, new.high) = (Program.carryYards, Program.carryYards)
+                    default: (new.low, new.high) = (8, 12)
+                    }
+                }
                 session.blocks[bi].items[ii] = new
             }
         }

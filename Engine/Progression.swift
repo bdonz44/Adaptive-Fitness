@@ -242,17 +242,17 @@ public enum Progression {
                 rec.workingWeight = used
                 return EffortRules.holdNote
             case .double:
-                rec.workingWeight = Suggestions.clamp(used + inc * 2, equipment: eq, gear: gear)
+                rec.workingWeight = Suggestions.clamp(used + inc * 2, equipment: eq, gear: gear, id: item.exerciseID)
                 return EffortRules.doubleNote
             case .normal, .bump:
-                rec.workingWeight = Suggestions.clamp(used + inc, equipment: eq, gear: gear)
+                rec.workingWeight = Suggestions.clamp(used + inc, equipment: eq, gear: gear, id: item.exerciseID)
                 return nil
             }
         }
         if reading.miss {
             if rec.fails >= 1 {
                 rec.fails = 0
-                rec.workingWeight = Suggestions.clamp(used * 0.9, equipment: eq, gear: gear)
+                rec.workingWeight = Suggestions.clamp(used * 0.9, equipment: eq, gear: gear, id: item.exerciseID)
                 return droppedTenNote
             }
             rec.fails += 1
@@ -263,7 +263,7 @@ public enum Progression {
         rec.fails = 0
         if effort == .bump {
             rec.holds = 0
-            rec.workingWeight = Suggestions.clamp(used + inc, equipment: eq, gear: gear)
+            rec.workingWeight = Suggestions.clamp(used + inc, equipment: eq, gear: gear, id: item.exerciseID)
             return EffortRules.bumpNote
         }
         if item.kind == .main && (rec.breaker ?? 0) == 0 {
@@ -276,7 +276,7 @@ public enum Progression {
                     rec.workingWeight = used
                     return PlateauBreaker.startNote
                 }
-                rec.workingWeight = Suggestions.clamp(used * 0.95, equipment: eq, gear: gear)
+                rec.workingWeight = Suggestions.clamp(used * 0.95, equipment: eq, gear: gear, id: item.exerciseID)
                 return stuckNote
             }
         }

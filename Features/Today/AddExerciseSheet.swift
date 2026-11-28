@@ -95,7 +95,8 @@ struct AddExerciseSheet: View {
                         "row": "Back", "quad": "Legs", "hinge": "Hinge", "core": "Core", "abs": "Abs", "full": "Full body",
                         "main": "Big lifts", "power": "Cleans and snatches", "trx": "TRX", "pull": "Pull-up bar",
                         "squatvar": "Squat variations", "benchvar": "Bench variations", "dlvar": "Deadlift variations",
-                        "olyvar": "Olympic pulls"]
+                        "olyvar": "Olympic pulls", "hold": "Holds (no room needed)", "landmine": "Landmine",
+                        "lats": "Lats", "ropes": "Battle ropes"]
 
     /// "bicep" -> "Biceps"; unknown "rearDelt" -> "Rear Delt"
     static func title(_ category: String) -> String {

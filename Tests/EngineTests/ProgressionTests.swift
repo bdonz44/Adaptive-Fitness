@@ -202,9 +202,9 @@ import Testing
         let emom = Progression.progress(session: lower, entries: ["finisher": LoggedItem(ticked: true)], lifts: [:], date: t0, runMinutes: 25)
         #expect(emom.cardioMinutes == 10)
 
-        // Farmer Carry: 4 rounds x default 2 min.
+        // Farmer Hold: 4 rounds x default 2 min.
         let upper = SessionBuilder.build(slot: .D, context: SessionContext(week: 1))
-        #expect(try #require(upper.item("finisher")).name == "Farmer Carry")
+        #expect(try #require(upper.item("finisher")).name == "Farmer Hold")
         let carry = Progression.progress(session: upper, entries: ["finisher": LoggedItem(ticked: true)], lifts: [:], date: t0, runMinutes: 25)
         #expect(carry.cardioMinutes == 8)
     }

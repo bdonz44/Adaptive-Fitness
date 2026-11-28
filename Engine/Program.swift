@@ -99,7 +99,7 @@ public enum Program {
     public static let plans: [Slot: SlotPlan] = [
         .B: SlotPlan(slot: .B, day: 1, name: "Upper Physique",
                      mainLifts: ["ohp", "incline", "pushpress"],
-                     pairs: [["delt", "bicep"], ["chest", "tricep"], ["delt", "tricep"]]),
+                     pairs: [["delt", "bicep"], ["chest", "tricep"], ["lats", "tricep"]]),
         .C: SlotPlan(slot: .C, day: 2, name: "Conditioning",
                      mainLifts: nil,
                      pairs: [["core", "core"]]),
@@ -108,7 +108,7 @@ public enum Program {
                      pairs: [["hinge", "core"], ["quad", "core"], ["quad", "hinge"]]),
         .D: SlotPlan(slot: .D, day: 4, name: "Heavy Upper",
                      mainLifts: ["bench", "bench", "floorpress"],
-                     pairs: [["row", "bicep"], ["row", "tricep"], ["delt", "chest"]]),
+                     pairs: [["row", "bicep"], ["pull", "tricep"], ["delt", "chest"]]),
         .E: SlotPlan(slot: .E, day: 5, name: "Full-Body Lean-Out",
                      mainLifts: ["deadlift", "deadlift", "deadlift"],
                      pairs: [["full", "row"], ["quad", "core"], ["full", "chest"]]),

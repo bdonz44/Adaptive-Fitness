@@ -64,6 +64,12 @@ struct EquipmentView: View {
                     Toggle("TRX straps", isOn: $store.gear.trx)
                     Toggle("Pull-up bar", isOn: $store.gear.pullupBar)
                     Toggle("Battle ropes", isOn: $store.gear.ropes)
+                    Toggle("Landmine", isOn: $store.gear.landmine)
+                    Toggle("Room to walk carries (40 yd)", isOn: $store.gear.carrySpace)
+                    if !store.gear.carrySpace {
+                        Text("Carries and crawls become holds: suitcase hold, farmer hold, bear hold.")
+                            .font(.caption).foregroundStyle(look.secondary)
+                    }
                     Toggle("Heavy bag", isOn: $store.gear.bag)
                     Toggle("Treadmill", isOn: $store.gear.treadmill)
                     if !store.gear.ropes {

@@ -33,7 +33,7 @@ struct NowCard: View {
                         Text(unitWord(item.unit)).font(.title3.weight(.semibold)).foregroundStyle(look.secondary)
                     }
                 }
-                if item.equipment == .bb, let weight {
+                if item.equipment == .bb, !GearProfile.isLandmine(item.exerciseID), let weight {
                     Text("Per side: \(Plates.text(weight))").font(.subheadline).foregroundStyle(look.secondary)
                 }
                 GhostLine(item: item, set: store.entry(item.key).sets[safe: open.set] ?? LoggedSet(), index: open.set, big: true)

@@ -17,11 +17,17 @@ public struct GearProfile: Codable, Equatable, Sendable {
     public var treadmill: Bool
     public var pullupBar: Bool
     public var ropes: Bool
+    /// A landmine (barbell end anchored in a corner or sleeve).
+    public var landmine: Bool
+    /// Room to walk 40 yards for carries and crawls (a garage usually doesn't have it).
+    public var carrySpace: Bool
 
     public init(barbell: Bool = true, barbellMax: Double? = nil, smallestPlate: Double = 2.5,
                 dumbbells: [Double] = [5, 10, 15, 20, 25, 30, 35], kettlebells: [Double] = [20, 35, 50],
                 bench: Bool = true, trx: Bool = true, bag: Bool = true, treadmill: Bool = true, pullupBar: Bool = true,
-                ropes: Bool = true) {
+                ropes: Bool = true, landmine: Bool = true, carrySpace: Bool = true) {
+        self.landmine = landmine
+        self.carrySpace = carrySpace
         self.barbell = barbell; self.barbellMax = barbellMax; self.smallestPlate = smallestPlate
         self.dumbbells = dumbbells.sorted(); self.kettlebells = kettlebells.sorted()
         self.bench = bench; self.trx = trx; self.bag = bag; self.treadmill = treadmill; self.pullupBar = pullupBar
@@ -42,6 +48,8 @@ public struct GearProfile: Codable, Equatable, Sendable {
         treadmill = try c.decodeIfPresent(Bool.self, forKey: .treadmill) ?? d.treadmill
         pullupBar = try c.decodeIfPresent(Bool.self, forKey: .pullupBar) ?? d.pullupBar
         ropes = try c.decodeIfPresent(Bool.self, forKey: .ropes) ?? d.ropes
+        landmine = try c.decodeIfPresent(Bool.self, forKey: .landmine) ?? d.landmine
+        carrySpace = try c.decodeIfPresent(Bool.self, forKey: .carrySpace) ?? d.carrySpace
     }
 
     public static let standard = GearProfile()
@@ -85,7 +93,19 @@ public struct GearProfile: Codable, Equatable, Sendable {
         "hipthrust", "bulgarian", "stepup", "copenhagen", "arnold", "pausebench", "cgbench",
     ]
 
+    /// Landmine lifts: their weight is the plates on the bar end (the bar isn't counted).
+    public static func isLandmine(_ id: String?) -> Bool { id?.hasPrefix("lm") ?? false }
+
+    /// Plates on a landmine end, in steps of your smallest plate.
+    public func landmineWeight(_ w: Double) -> Double {
+        let step = max(2.5, smallestPlate)
+        return max(step, (w / step).rounded() * step)
+    }
+
     public func has(_ ex: Exercise) -> Bool {
+        if ex.unit == .yd && !carrySpace { return false }
+        if Self.isLandmine(ex.id) { return landmine && barbell }
+        if ex.category == "ropes" { return ropes }
         if ex.category == "trx" { return trx }
         if ex.category == "pull" { return pullupBar }
         if Self.benchExercises.contains(ex.id) && !bench { return false }

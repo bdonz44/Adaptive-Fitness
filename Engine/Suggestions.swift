@@ -66,6 +66,13 @@ public enum Suggestions {
         "cgbench": ("bench", 0.90),
         "deficitdl": ("deadlift", 0.90),
         "cleanpull": ("deadlift", 0.60),
+        "lmpress": ("ohp", 0.40),
+        "lmsquat": ("squat", 0.30),
+        "lmrdl": ("rdl", 0.50),
+        "lmlunge": ("squat", 0.20),
+        "lmthruster": ("ohp", 0.35),
+        "lmrow": ("bbrow", 0.50),
+        "lmmeadows": ("bbrow", 0.30),
         "squat": ("fsquat", 1.25),
         "incline": ("bench", 0.82),
         "floorpress": ("bench", 0.90),
@@ -135,7 +142,8 @@ public enum Suggestions {
     public static func snapBell(_ w: Double, gear: GearProfile = .standard) -> Double { gear.bell(w) }
 
     /// Clamp to the equipment you own.
-    public static func clamp(_ w: Double, equipment: Equipment, gear: GearProfile = .standard) -> Double {
+    public static func clamp(_ w: Double, equipment: Equipment, gear: GearProfile = .standard, id: String? = nil) -> Double {
+        if equipment == .bb, GearProfile.isLandmine(id) { return gear.landmineWeight(w) }
         switch equipment {
         case .bb: return gear.barbellWeight(w)
         case .db: return gear.dumbbell(w)
@@ -195,9 +203,9 @@ public enum Suggestions {
             return Suggestion(weight: nil, reason: "Pick a weight you could lift for 2 more reps than the target.")
         }
 
-        var w = clamp(base, equipment: eq, gear: gear)
+        var w = clamp(base, equipment: eq, gear: gear, id: id)
         if lightenToday {
-            w = clamp(w * lightenFactor, equipment: eq, gear: gear)
+            w = clamp(w * lightenFactor, equipment: eq, gear: gear, id: id)
             reason += lightenNote
         }
         return Suggestion(weight: w, reason: reason)
