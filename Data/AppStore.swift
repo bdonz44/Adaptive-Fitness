@@ -348,12 +348,18 @@ final class AppStore {
         }
         // Stacked adjustments never move a lift more than one set from its plan.
         AdjustCap.cap(&built, base: planned)
+        // Event mode goes after the cap: a taper is meant to cut more than one set.
+        var easing = false
+        if let e = raceEvent {
+            EventPlan.apply(e, now: Date(), to: &built, keep: loggedKeys)
+            easing = [.taper, .raceWeek, .recover].contains(EventPlan.phase(e, now: Date()))
+        }
         if adaptive.powerPrimer {
             PowerPrimer.add(&built, state: program, catalog: catalog)
             PowerPrimer.speedCue(&built)
         }
-        if adaptive.amrapTopSets { Amrap.mark(&built) }
-        if let r = draft.rescues, !r.isEmpty { Rescue.add(&built, r, catalog: catalog) }
+        if adaptive.amrapTopSets && !easing { Amrap.mark(&built) }
+        if let r = draft.rescues, !r.isEmpty, !easing { Rescue.add(&built, r, catalog: catalog) }
         SessionOrder.powerFirst(&built, catalog: catalog)
         guard adaptive.timeBox, let budget = draft.timeBudget else { return built }
         let logged = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
@@ -2025,4 +2031,66 @@ extension AppStore {
         if let note = learnedMaxNote { out.append(note) }
         return out
     }
+}
+
+// MARK: - Event mode, what changed, gym setup (Nov 28)
+
+extension AppStore {
+    var raceEvent: RaceEvent? {
+        get { access(keyPath: \.raceEvent); return Self.load(RaceEvent.self, key: "event") }
+        set {
+            withMutation(keyPath: \.raceEvent) {
+                if let newValue { Self.store(newValue, key: "event") } else { UserDefaults.standard.removeObject(forKey: "event") }
+            }
+        }
+    }
+
+    /// The event, until a week after it.
+    var activeEvent: RaceEvent? {
+        guard let e = raceEvent, EventPlan.phase(e, now: Date()) != .over else { return nil }
+        return e
+    }
+
+    /// Today's session as the program wrote it (fitted to your gear), before any smart rule.
+    var plannedSession: Session? {
+        guard draft.custom == nil else { return nil }
+        var context = draft.context(for: program); context.gear = gear
+        return SessionBuilder.build(slot: draft.slot, context: context, catalog: catalog)
+    }
+
+    /// Every difference between the plan and today, lift by lift.
+    var changeLines: [String] {
+        guard let p = plannedSession else { return [] }
+        var final = session
+        // Time today trims are listed on their own.
+        final.trims = []
+        return SessionDiff.lines(planned: p, final: final)
+    }
+
+    /// Every reason behind today's changes, in one list.
+    var changeReasons: [String] {
+        var out: [String] = []
+        if let day = dayNote { out.append(day) }
+        if let e = activeEvent { out.append(EventPlan.headline(e, now: Date())) }
+        if let r = recoveryToday {
+            let tags = habitLog[Habits.dayKey(Date().addingTimeInterval(-86400))] ?? []
+            if r < 67, !tags.isEmpty {
+                out.append("Recovery \(r)% after last night's " + tags.map { $0.name.lowercased() }.joined(separator: ", ") + ".")
+            }
+        }
+        if !soreSpots.isEmpty { out.append("Training around: " + soreSpots.map { $0.area.name.lowercased() }.joined(separator: ", ") + ".") }
+        if weekAdjust != .normal { out.append("Weekly check-in: " + weekAdjust.headline) }
+        out += painNotes + balanceNotes + loadNotes + todayChanges
+        let trims = session.trims
+        if !trims.isEmpty { out.append("Time today: " + trims.joined(separator: ", ") + " cut to fit.") }
+        return out
+    }
+
+    /// The answers in "Set up your gym" become the gear profile.
+    func applySetup(_ setup: GymSetup) {
+        gear = setup.profile
+        UserDefaults.standard.set(true, forKey: "gym.setupDone")
+    }
+
+    var gymSetupDone: Bool { UserDefaults.standard.bool(forKey: "gym.setupDone") }
 }

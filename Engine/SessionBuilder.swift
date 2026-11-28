@@ -304,8 +304,9 @@ public enum SessionBuilder {
     static let standIns: [String: [String]] = [
         "squat": ["gobletsq", "bulgarian", "trxsquat"], "fsquat": ["gobletsq", "bulgarian", "trxsquat"],
         "bench": ["floorpress", "dbfloor", "dbincline", "trxpress", "pushup"], "incline": ["dbincline", "dbfloor", "trxpress", "pushup"],
-        "floorpress": ["dbfloor", "trxpress", "pushup"], "ohp": ["dbpress", "arnold", "kbbottoms", "trxyfly"],
-        "pushpress": ["dbpress", "kbcp", "thruster"], "deadlift": ["slrdl", "kbswingh", "trxhamcurl"],
+        "floorpress": ["dbfloor", "trxpress", "pushup"], "ohp": ["lmpress", "dbpress", "arnold", "kbbottoms", "trxyfly"],
+        "pushpress": ["lmpress", "dbpress", "kbcp", "thruster"], "thruster": ["lmthruster", "squatpress", "gobletsq"],
+        "kbcp": ["lmpress", "dbpress"], "squatpress": ["lmthruster", "gobletsq"], "deadlift": ["slrdl", "kbswingh", "trxhamcurl"],
         "rdl": ["slrdl", "kbswingh", "trxhamcurl"], "goodmorning": ["slrdl", "kbswingh"],
         "hipthrust": ["trxhippress", "kbswingh"], "bbrow": ["dbrow", "csrow", "trxrow"], "pendlay": ["dbrow", "gorilla", "trxrow"],
         "dbrow": ["gorilla", "trxsarow", "trxrow"], "csrow": ["dbrow", "trxrow"], "bbcurl": ["curl", "trxcurl"],

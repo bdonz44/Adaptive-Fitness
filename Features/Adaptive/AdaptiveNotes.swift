@@ -5,6 +5,7 @@ import Hybrid12Engine
 struct AdaptiveNotes: View {
     @Environment(AppStore.self) private var store
     @State private var showSore = false
+    @State private var showChanges = false
 
     var body: some View {
         let look = Theme.look
@@ -44,12 +45,23 @@ struct AdaptiveNotes: View {
             if let spot = store.soreToCheck {
                 SoreCheckIn(spot: spot)
             }
-            Button { showSore = true } label: {
-                Label(spots.isEmpty ? "Something hurts?" : "Sore spots", systemImage: "bandage")
-                    .font(.subheadline.weight(.semibold))
+            HStack {
+                Button { showSore = true } label: {
+                    Label(spots.isEmpty ? "Something hurts?" : "Sore spots", systemImage: "bandage")
+                        .font(.subheadline.weight(.semibold))
+                }
+                Spacer()
+                let changes = store.changeLines.count
+                if changes > 0 {
+                    Button { showChanges = true } label: {
+                        Label("\(changes) change\(changes == 1 ? "" : "s") from the plan", systemImage: "list.bullet.rectangle")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                }
             }
         }
         .sheet(isPresented: $showSore) { SoreSpotSheet() }
+        .sheet(isPresented: $showChanges) { WhatChangedSheet() }
     }
 }
 

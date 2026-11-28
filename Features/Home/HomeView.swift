@@ -22,6 +22,7 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     greeting
+                    if !store.gymSetupDone && store.isEmpty { SetupPromptCard() }
                     ForEach(store.homeLayout.visible, id: \.self) { id in
                         card(id, session)
                     }
@@ -80,6 +81,7 @@ struct HomeView: View {
         case "trends": liftTrends
         case "since": sinceStart
         case "habits": HabitsCard()
+        case "event": EventCountdownCard()
         default: EmptyView()
         }
     }

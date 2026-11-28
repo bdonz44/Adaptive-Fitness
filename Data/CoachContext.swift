@@ -44,6 +44,7 @@ extension AppStore {
         if let memory = coachMemoryLine { lines.append(memory) }
         if let g = goal { lines.append("Goal: \(g.title(liftName: g.liftID.flatMap { catalog.exercise($0)?.name }))." + (goalStatus.map { " " + $0.text } ?? "")) }
         if let day = dayNote { lines.append(day) }
+        if let e = activeEvent { lines.append("Event: " + EventPlan.headline(e, now: Date())) }
         return lines.joined(separator: "\n")
     }
 
@@ -58,6 +59,7 @@ extension AppStore {
         if gear.landmine { g.append("landmine") }
         if gear.ropes { g.append("battle ropes") }
         if !gear.carrySpace { g.append("garage: no room for carries") }
+        if gear.lowCeiling { g.append("low ceiling: no standing overhead barbell") }
         if gear.bag { g.append("heavy bag") }
         if gear.treadmill { g.append("treadmill") }
         return g.joined(separator: ", ")

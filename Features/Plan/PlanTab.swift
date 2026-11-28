@@ -27,7 +27,7 @@ struct PlanTab: View {
                             linkRow("Look", detail: "\(Theme.look.name) · Lock Screen · app icon", icon: "paintpalette.fill")
                         }
                         NavigationLink { WhoopSettingsView() } label: {
-                            linkRow("WHOOP", detail: "Recovery sets your readiness", icon: "heart.text.square.fill")
+                            linkRow("WHOOP and heart rate", detail: "Recovery, live heart rate from any strap", icon: "heart.text.square.fill")
                         }
                         NavigationLink { SmartCoachingView() } label: {
                             linkRow("Smart coaching", detail: smartDetail,
@@ -43,6 +43,13 @@ struct PlanTab: View {
                         NavigationLink { GoalView() } label: {
                             linkRow("Goal", detail: store.goalStatus?.text ?? (store.goal == nil ? "Set a target and a date" : "Set"),
                                     icon: "flag.checkered")
+                        }
+                        NavigationLink { EventView() } label: {
+                            linkRow("Event", detail: store.activeEvent.map { "\($0.title): \(EventPlan.phase($0, now: Date()).name)" }
+                                        ?? "Train toward a race or a date", icon: "calendar.badge.clock")
+                        }
+                        NavigationLink { PrivacyView() } label: {
+                            linkRow("Privacy", detail: "Your data stays yours", icon: "lock.shield.fill")
                         }
                     }
                     .buttonStyle(.plain)

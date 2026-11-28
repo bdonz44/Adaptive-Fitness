@@ -21,6 +21,8 @@ public struct GearProfile: Codable, Equatable, Sendable {
     public var landmine: Bool
     /// Room to walk 40 yards for carries and crawls (a garage usually doesn't have it).
     public var carrySpace: Bool
+    /// Too low to press or throw a barbell overhead standing (most garages under about 8 ft).
+    public var lowCeiling: Bool = false
 
     public init(barbell: Bool = true, barbellMax: Double? = nil, smallestPlate: Double = 2.5,
                 dumbbells: [Double] = [5, 10, 15, 20, 25, 30, 35], kettlebells: [Double] = [20, 35, 50],
@@ -50,6 +52,7 @@ public struct GearProfile: Codable, Equatable, Sendable {
         ropes = try c.decodeIfPresent(Bool.self, forKey: .ropes) ?? d.ropes
         landmine = try c.decodeIfPresent(Bool.self, forKey: .landmine) ?? d.landmine
         carrySpace = try c.decodeIfPresent(Bool.self, forKey: .carrySpace) ?? d.carrySpace
+        lowCeiling = try c.decodeIfPresent(Bool.self, forKey: .lowCeiling) ?? d.lowCeiling
     }
 
     public static let standard = GearProfile()
@@ -102,8 +105,14 @@ public struct GearProfile: Codable, Equatable, Sendable {
         return max(step, (w / step).rounded() * step)
     }
 
+    /// Standing overhead lifts that need ceiling room. Seated presses and the angled landmine are fine.
+    public static let overheadIDs: Set<String> = [
+        "ohp", "pushpress", "thruster", "squatpress", "kbcp", "powersnatch", "hangsnatch", "dbsnatch", "kbsnatch",
+    ]
+
     public func has(_ ex: Exercise) -> Bool {
         if ex.unit == .yd && !carrySpace { return false }
+        if lowCeiling && Self.overheadIDs.contains(ex.id) { return false }
         if Self.isLandmine(ex.id) { return landmine && barbell }
         if ex.category == "ropes" { return ropes }
         if ex.category == "trx" { return trx }

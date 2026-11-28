@@ -5,6 +5,7 @@ import Hybrid12Engine
 /// and exercises needing gear you don't have are swapped out or hidden.
 struct EquipmentView: View {
     @Environment(AppStore.self) private var store
+    @State private var setup = false
 
     static let dumbbellChoices: [Double] = Array(stride(from: 5.0, through: 100, by: 5)) + [2.5, 7.5, 12.5].sorted()
     static let bellChoices: [Double] = [10, 15, 18, 20, 25, 26, 30, 35, 40, 44, 45, 50, 53, 55, 60, 62, 70]
@@ -17,6 +18,11 @@ struct EquipmentView: View {
                 Text("Tell the app what you own. Suggested weights snap to it, the bell button cycles your bells, and anything needing gear you don't have gets swapped for something you can do.")
                     .font(.subheadline).foregroundStyle(look.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Button { setup = true } label: {
+                    Label("Set up your gym in 60 seconds", systemImage: "wand.and.stars")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 48)
+                }
+                .buttonStyle(.borderedProminent).tint(look.accent)
 
                 Card(title: "Barbell") {
                     Toggle("Barbell and plates", isOn: $store.gear.barbell).font(.headline)
@@ -70,6 +76,11 @@ struct EquipmentView: View {
                         Text("Carries and crawls become holds: suitcase hold, farmer hold, bear hold.")
                             .font(.caption).foregroundStyle(look.secondary)
                     }
+                    Toggle("Low ceiling (can't press a bar overhead standing)", isOn: $store.gear.lowCeiling)
+                    if store.gear.lowCeiling {
+                        Text("Standing overhead presses, thrusters and snatches become landmine or seated versions.")
+                            .font(.caption).foregroundStyle(look.secondary)
+                    }
                     Toggle("Heavy bag", isOn: $store.gear.bag)
                     Toggle("Treadmill", isOn: $store.gear.treadmill)
                     if !store.gear.ropes {
@@ -92,6 +103,7 @@ struct EquipmentView: View {
         }
         .background(look.background)
         .navigationTitle("Equipment")
+        .sheet(isPresented: $setup) { GymSetupView() }
     }
 
     private func toggle(_ w: Double, in list: inout [Double]) {

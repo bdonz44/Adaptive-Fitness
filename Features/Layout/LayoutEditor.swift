@@ -16,7 +16,7 @@ enum Layouts {
         .init(id: "coach", name: "Coach line and Ask the coach"), .init(id: "muscles", name: "Muscles this week"),
         .init(id: "insights", name: "What works for you"), .init(id: "calendar", name: "Training days"),
         .init(id: "trends", name: "Lift trends"), .init(id: "since", name: "Since you started"),
-        .init(id: "habits", name: "Last night / tonight tags"),
+        .init(id: "habits", name: "Last night / tonight tags"), .init(id: "event", name: "Event countdown"),
     ]
 
     static let progress: [LayoutCard] = [

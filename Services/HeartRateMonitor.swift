@@ -1,10 +1,11 @@
 import CoreBluetooth
 import Foundation
+import HealthKit
 import Observation
 import Hybrid12Engine
 
-/// Live heart rate over Bluetooth: WHOOP's "Heart Rate Broadcast" (or any standard
-/// chest strap). Turned on in Plan > WHOOP. Remembers the device and reconnects.
+/// Live heart rate: any Bluetooth heart-rate broadcast (WHOOP, Garmin, Polar, chest straps) or
+/// Apple Watch through Apple Health. Turned on in Plan > WHOOP and heart rate. Remembers the device.
 @Observable
 final class HeartRateMonitor: NSObject {
     enum State: Equatable {
@@ -23,6 +24,32 @@ final class HeartRateMonitor: NSObject {
     private(set) var samples: [HeartRate.Sample] = []
 
     var isEnabled: Bool { UserDefaults.standard.bool(forKey: Self.enabledKey) }
+
+    /// Bluetooth broadcast (WHOOP, Garmin, Polar, chest straps...) or Apple Watch through Apple Health.
+    var source: HeartSource {
+        get {
+            access(keyPath: \.source)
+            return UserDefaults.standard.string(forKey: "hr.source").flatMap(HeartSource.init(rawValue:)) ?? .bluetooth
+        }
+        set {
+            guard newValue != source else { return }
+            let wasOn = isEnabled
+            if wasOn { stop() }
+            withMutation(keyPath: \.source) { UserDefaults.standard.set(newValue.rawValue, forKey: "hr.source") }
+            if wasOn { start() }
+        }
+    }
+
+    struct Found: Identifiable, Equatable {
+        let id: UUID
+        let name: String
+    }
+    /// Heart-rate devices seen while choosing.
+    private(set) var found: [Found] = []
+    private(set) var choosing = false
+    @ObservationIgnored private var seen: [UUID: CBPeripheral] = [:]
+    @ObservationIgnored private let health = HKHealthStore()
+    @ObservationIgnored private var watchQuery: HKAnchoredObjectQuery?
     var isConnected: Bool { if case .connected = state { return true } else { return false } }
 
     /// Max heart rate for zones: set by hand in Plan > WHOOP, else the age estimate.
@@ -51,7 +78,7 @@ final class HeartRateMonitor: NSObject {
 
     /// A reading older than 5 seconds is stale (strap off or out of range).
     func freshBPM(at date: Date = Date()) -> Int? {
-        guard let bpm, let t = lastReading, date.timeIntervalSince(t) < 5 else { return nil }
+        guard let bpm, let t = lastReading, date.timeIntervalSince(t) < source.freshSeconds else { return nil }
         return bpm
     }
 
@@ -74,7 +101,43 @@ final class HeartRateMonitor: NSObject {
 
     // MARK: Connection
 
+    /// Lists every heart-rate device nearby for 12 seconds so you can pick one.
+    func chooseDevice() {
+        guard source == .bluetooth else { return }
+        if !isEnabled { UserDefaults.standard.set(true, forKey: Self.enabledKey) }
+        found = []
+        seen = [:]
+        choosing = true
+        if central == nil {
+            central = CBCentralManager(delegate: self, queue: .main, options: [CBCentralManagerOptionShowPowerAlertKey: true])
+        }
+        if let central {
+            for p in central.retrieveConnectedPeripherals(withServices: [Self.hrService]) { note(p, name: p.name) }
+            if central.state == .poweredOn { central.scanForPeripherals(withServices: [Self.hrService]) }
+        }
+        scanTimer?.invalidate()
+        scanTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
+            guard let self, self.choosing else { return }
+            self.choosing = false
+            self.central?.stopScan()
+        }
+    }
+
+    func use(_ f: Found) {
+        choosing = false
+        guard let p = seen[f.id] else { return }
+        if let old = peripheral, old.identifier != p.identifier { central?.cancelPeripheralConnection(old) }
+        connect(p)
+    }
+
+    private func note(_ p: CBPeripheral, name: String?) {
+        guard seen[p.identifier] == nil else { return }
+        seen[p.identifier] = p
+        found.append(Found(id: p.identifier, name: name ?? p.name ?? "Heart-rate device"))
+    }
+
     private func start() {
+        if source == .appleWatch { startWatch(); return }
         if central == nil {
             central = CBCentralManager(delegate: self, queue: .main,
                                        options: [CBCentralManagerOptionShowPowerAlertKey: true])
@@ -84,6 +147,8 @@ final class HeartRateMonitor: NSObject {
     }
 
     private func stop() {
+        if let q = watchQuery { health.stop(q); watchQuery = nil }
+        choosing = false
         scanTimer?.invalidate()
         central?.stopScan()
         if let p = peripheral { central?.cancelPeripheralConnection(p) }
@@ -93,7 +158,7 @@ final class HeartRateMonitor: NSObject {
     }
 
     private func connectOrScan() {
-        guard isEnabled, let central, central.state == .poweredOn else { return }
+        guard isEnabled, source == .bluetooth, !choosing, let central, central.state == .poweredOn else { return }
         // The saved device, or one already connected to this phone (WHOOP's own app keeps it connected).
         if let id = UserDefaults.standard.string(forKey: Self.deviceKey).flatMap(UUID.init(uuidString:)),
            let known = central.retrievePeripherals(withIdentifiers: [id]).first {
@@ -126,6 +191,39 @@ final class HeartRateMonitor: NSObject {
         central?.connect(p)
     }
 
+    // MARK: Apple Watch through Apple Health
+
+    private func startWatch() {
+        guard HKHealthStore.isHealthDataAvailable(), let type = HKQuantityType.quantityType(forIdentifier: .heartRate) else {
+            state = .notAllowed
+            return
+        }
+        state = .searching
+        Task { @MainActor in
+            do { try await health.requestAuthorization(toShare: [], read: [type]) } catch { state = .notAllowed; return }
+            guard isEnabled, source == .appleWatch, watchQuery == nil else { return }
+            let predicate = HKQuery.predicateForSamples(withStart: Date().addingTimeInterval(-120), end: nil)
+            let handle: @Sendable (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, Error?) -> Void = { [weak self] _, samples, _, _, _ in
+                let unit = HKUnit.count().unitDivided(by: .minute())
+                let values = (samples as? [HKQuantitySample] ?? [])
+                    .filter { $0.endDate > Date().addingTimeInterval(-120) }
+                    .sorted { $0.endDate < $1.endDate }
+                    .map { Int($0.quantity.doubleValue(for: unit).rounded()) }
+                guard !values.isEmpty else { return }
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.state = .connected("Apple Watch")
+                    for v in values where (25...240).contains(v) { self.record(v) }
+                }
+            }
+            let q = HKAnchoredObjectQuery(type: type, predicate: predicate, anchor: nil, limit: HKObjectQueryNoLimit, resultsHandler: handle)
+            q.updateHandler = handle
+            watchQuery = q
+            health.execute(q)
+            if case .searching = state { state = .connecting("Apple Watch") }
+        }
+    }
+
     private func record(_ value: Int) {
         let now = Date()
         bpm = value
@@ -139,7 +237,8 @@ final class HeartRateMonitor: NSObject {
 extension HeartRateMonitor: CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         switch central.state {
-        case .poweredOn: connectOrScan()
+        case .poweredOn:
+            if choosing { central.scanForPeripherals(withServices: [Self.hrService]) } else { connectOrScan() }
         case .unauthorized: state = .notAllowed
         case .poweredOff: state = .bluetoothOff
         default: break
@@ -149,7 +248,9 @@ extension HeartRateMonitor: CBCentralManagerDelegate, CBPeripheralDelegate {
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let name = peripheral.name ?? (advertisementData[CBAdvertisementDataLocalNameKey] as? String) ?? ""
-        if name.localizedCaseInsensitiveContains("whoop") {
+        if choosing {
+            note(peripheral, name: name.isEmpty ? nil : name)
+        } else if name.localizedCaseInsensitiveContains("whoop") {
             connect(peripheral)
         } else if firstSeen == nil {
             firstSeen = peripheral

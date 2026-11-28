@@ -127,9 +127,54 @@ struct LiveHeartSettings: View {
             Toggle(isOn: Binding(get: { heart.isEnabled }, set: { heart.setEnabled($0) })) {
                 Text("Show my heart rate during workouts").font(.headline)
             }
-            Text("In the WHOOP app: tap your profile picture, then Device Settings, and turn on Heart Rate Broadcast. Hybrid 12 then shows your live heart rate and zone on the round timer, the rest screen and Today, and buzzes when you're under your target during work rounds.")
+            Picker("Heart rate from", selection: Binding(get: { heart.source }, set: { heart.source = $0 })) {
+                ForEach(HeartSource.allCases, id: \.self) { Text($0.name).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(heart.source == .bluetooth
+                 ? "Works with anything that broadcasts heart rate: WHOOP, Garmin, Polar, Coros, Suunto, Wahoo and chest straps. The app shows your live heart rate and zone on the round timer, the rest screen and Today, and changes rests and finishers from it."
+                 : "Start a Strength or HIIT workout on your Apple Watch when you train. Readings come through Apple Health a few seconds behind, which is fine for rests, finishers and zones.")
                 .font(.subheadline).foregroundStyle(look.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            DisclosureGroup("How to turn on broadcasting") {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(HeartSource.setupSteps, id: \.brand) { step in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(step.brand).font(.subheadline.weight(.semibold))
+                            Text(step.steps).font(.caption).foregroundStyle(look.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+            .font(.subheadline.weight(.semibold))
+            if heart.isEnabled, heart.source == .bluetooth {
+                Button { heart.chooseDevice() } label: {
+                    Label(heart.choosing ? "Looking…" : "Choose a device", systemImage: "antenna.radiowaves.left.and.right")
+                        .font(.subheadline.weight(.semibold))
+                }
+                .disabled(heart.choosing)
+                if heart.choosing || !heart.found.isEmpty {
+                    if heart.found.isEmpty {
+                        Text("Nothing yet. Make sure broadcasting is on and the device is close.")
+                            .font(.caption).foregroundStyle(look.secondary)
+                    }
+                    ForEach(heart.found) { f in
+                        Button { heart.use(f) } label: {
+                            HStack {
+                                Image(systemName: "heart.fill").foregroundStyle(look.accent)
+                                Text(f.name).font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text("Use").font(.subheadline.weight(.bold)).foregroundStyle(look.accent)
+                            }
+                            .padding(10)
+                            .background(look.field, in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
             if heart.isEnabled {
                 HStack {
                     Text(status).font(.subheadline.weight(.semibold))
@@ -140,7 +185,7 @@ struct LiveHeartSettings: View {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Max heart rate").font(.headline)
-                        Text("Zones are % of this. The estimate for 45 is 176; if WHOOP has shown you higher in a hard workout, use that.")
+                        Text("Zones are % of this. The estimate for 45 is 176; if your strap has shown you higher in a hard workout, use that. With Learn max heart rate on, it moves up by itself.")
                             .font(.caption).foregroundStyle(look.secondary)
                     }
                     Spacer()
@@ -162,7 +207,7 @@ struct LiveHeartSettings: View {
         case .off: return "Off"
         case .bluetoothOff: return "Bluetooth is off"
         case .notAllowed: return "Allow Bluetooth for Hybrid 12 in Settings"
-        case .searching: return "Looking for your WHOOP…"
+        case .searching: return heart.source == .appleWatch ? "Waiting for Apple Watch readings…" : "Looking for a heart-rate device…"
         case .connecting(let n): return "Connecting to \(n)…"
         case .connected(let n): return "Connected: \(n)"
         }
