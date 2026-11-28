@@ -10,7 +10,6 @@ struct HomeView: View {
     @State private var logFood = false
     @State private var quick: QuickAction?
     @State private var askCoach = false
-    @AppStorage("home.moreOpen") private var moreOpen = false
 
     enum QuickAction: String, Identifiable { case weight, cardio, time; var id: String { rawValue } }
 
@@ -29,19 +28,11 @@ struct HomeView: View {
                     scoreboard
                     LiftedCard()
                     coachLine
-                    DisclosureGroup(isExpanded: $moreOpen) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            muscleLine
-                            InsightsCard(limit: 2)
-                            heatmap
-                            liftTrends
-                            sinceStart
-                        }
-                        .padding(.top, 10)
-                    } label: {
-                        Text("More stats").font(.headline)
-                    }
-                    .tint(look.accent)
+                    muscleLine
+                    InsightsCard(limit: 2)
+                    heatmap
+                    liftTrends
+                    sinceStart
                 }
                 .padding()
             }

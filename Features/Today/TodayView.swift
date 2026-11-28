@@ -45,7 +45,6 @@ struct TodayView: View {
                     SlotChips()
                     if !look.readinessFirst { ReadinessPicker() }
                     if store.adaptive.timeBox { TimeTodayPicker(session: session) }
-                    WeeklyCheckInCard()
                     AdaptiveNotes()
                     if let banner {
                         Text(banner)
