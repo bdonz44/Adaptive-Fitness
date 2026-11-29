@@ -17,6 +17,8 @@ final class WhoopService {
     private(set) var isConnected = false
     private(set) var isSyncing = false
     private(set) var lastError: String?
+    /// What WHOOP sent on the last activity fetch (for Plan > WHOOP), newest first.
+    private(set) var recentActivity: [String] = []
 
     private let clientID = Bundle.main.object(forInfoDictionaryKey: "WhoopClientID") as? String ?? ""
     private let clientSecret = Bundle.main.object(forInfoDictionaryKey: "WhoopClientSecret") as? String ?? ""
@@ -126,6 +128,7 @@ final class WhoopService {
     func workouts(from start: Date, to end: Date) async -> [WhoopWorkout]? {
         guard isConnected else { return nil }
         var all: [WhoopWorkout] = []
+        var seen: [(start: Date, line: String)] = []
         var next: String? = nil
         do {
             for _ in 0..<12 {   // 25 per page; 300 workouts is months of training
@@ -137,9 +140,11 @@ final class WhoopService {
                 let query = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") ?? ""
                 let page = try await get("/developer/v2/activity/workout?" + query)
                 all += WhoopWorkout.parse(page)
+                seen += WhoopWorkout.describe(page)
                 next = page["next_token"] as? String
                 if next == nil || next == "" { break }
             }
+            recentActivity = seen.sorted { $0.start > $1.start }.prefix(10).map(\.line)
             return all
         } catch WhoopError.signedOut {
             disconnect()

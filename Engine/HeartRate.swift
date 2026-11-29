@@ -126,13 +126,17 @@ public struct WhoopWorkout: Equatable, Codable, Sendable {
 
     public var calories: Int? { kilojoules.map { Int(($0 / 4.184).rounded()) } }
 
-    /// Reads `/developer/v2/activity/workout` records; unscored workouts are skipped.
+    /// Reads `/developer/v2/activity/workout` records; unscored workouts are skipped,
+    /// except saunas (WHOOP may never score one, and only the time is needed).
     public static func parse(_ json: [String: Any]) -> [WhoopWorkout] {
         let records = (json["records"] as? [[String: Any]]) ?? []
         return records.compactMap { r in
-            guard r["score_state"] as? String == "SCORED", let score = r["score"] as? [String: Any],
+            let sauna = (r["sport_name"] as? String)?.lowercased().contains("sauna") ?? false
+            let scored = r["score_state"] as? String == "SCORED"
+            guard scored || sauna,
                   let s = (r["start"] as? String).flatMap(WhoopDate.parse),
                   let e = (r["end"] as? String).flatMap(WhoopDate.parse) else { return nil }
+            let score = (scored ? r["score"] as? [String: Any] : nil) ?? [:]
             let zd = score["zone_durations"] as? [String: Any] ?? [:]
             let names = ["zone_zero_milli", "zone_one_milli", "zone_two_milli", "zone_three_milli", "zone_four_milli", "zone_five_milli"]
             return WhoopWorkout(
@@ -142,6 +146,17 @@ public struct WhoopWorkout: Equatable, Codable, Sendable {
                 maxHR: (score["max_heart_rate"] as? NSNumber)?.intValue,
                 kilojoules: (score["kilojoule"] as? NSNumber)?.doubleValue,
                 zoneSeconds: names.map { ((zd[$0] as? NSNumber)?.doubleValue ?? 0) / 1000 })
+        }
+    }
+
+    /// One line per record WHOOP sent, scored or not ("Sun Nov 29 2:15 PM · sauna · SCORED"), newest first.
+    public static func describe(_ json: [String: Any]) -> [(start: Date, line: String)] {
+        let records = (json["records"] as? [[String: Any]]) ?? []
+        return records.compactMap { r in
+            guard let s = (r["start"] as? String).flatMap(WhoopDate.parse) else { return nil }
+            let name = (r["sport_name"] as? String) ?? "sport \(r["sport_id"].map { "\($0)" } ?? "?")"
+            let state = (r["score_state"] as? String) ?? "?"
+            return (s, "\(s.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute())) · \(name) · \(state)")
         }
     }
 
@@ -156,7 +171,9 @@ public struct WhoopWorkout: Equatable, Codable, Sendable {
         func overlap(_ w: WhoopWorkout) -> TimeInterval {
             max(0, min(w.end, end).timeIntervalSince(max(w.start, start)))
         }
-        return workouts.filter { overlap($0) >= 5 * 60 }.max { overlap($0) < overlap($1) }
+        // A sauna is never the workout (it's often right after one).
+        return workouts.filter { !($0.sport ?? "").lowercased().contains("sauna") && overlap($0) >= 5 * 60 }
+            .max { overlap($0) < overlap($1) }
     }
 }
 

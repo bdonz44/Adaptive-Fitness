@@ -73,10 +73,22 @@ struct WhoopSettingsView: View {
                             .font(.caption).foregroundStyle(look.secondary)
                     }
                     Button {
-                        Task { await whoop.sync(force: true); store.applyWhoop(whoop.today) }
+                        Task {
+                            await whoop.sync(force: true); store.applyWhoop(whoop.today)
+                            await store.refreshWhoopCardio { [whoop] start, end in await whoop.workouts(from: start, to: end) }
+                        }
                     } label: { Text(whoop.isSyncing ? "Syncing…" : "Sync now").accentButton() }
                         .buttonStyle(.plain)
                         .disabled(whoop.isSyncing)
+                    if !whoop.recentActivity.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Recent WHOOP activities").font(.subheadline.weight(.semibold))
+                            ForEach(whoop.recentActivity, id: \.self) { line in
+                                Text(line).font(.caption.monospaced()).foregroundStyle(look.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     Button("Disconnect WHOOP", role: .destructive) { whoop.disconnect() }
                         .frame(maxWidth: .infinity)
                 } else {

@@ -26,6 +26,17 @@ import Testing
         #expect(Sauna.merged(saved, whoop: [w]).count == 1)
     }
 
+    @Test func unscoredSaunaStillComesThrough() {
+        let json: [String: Any] = ["records": [
+            ["start": "2026-11-29T20:00:00.000Z", "end": "2026-11-29T20:25:00.000Z", "sport_name": "sauna", "score_state": "UNSCORABLE"],
+            ["start": "2026-11-29T18:00:00.000Z", "end": "2026-11-29T18:40:00.000Z", "sport_name": "running", "score_state": "PENDING_SCORE"],
+        ]]
+        let w = WhoopWorkout.parse(json)
+        #expect(w.count == 1 && w[0].sport == "sauna" && w[0].zoneSeconds.count == 6)
+        #expect(WhoopWorkout.describe(json).count == 2)
+        #expect(WhoopWorkout.match(w, start: w[0].start, end: w[0].end) == nil)
+    }
+
     @Test func saunaIsNeverCardio() {
         let w = WhoopWorkout(start: day(0), end: day(0).addingTimeInterval(1800), sport: "Sauna", strain: nil, averageHR: nil, maxHR: nil, kilojoules: nil, zoneSeconds: [])
         #expect(!WhoopCardio.counts(w, sessionsFinished: []))
