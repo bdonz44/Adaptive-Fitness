@@ -118,6 +118,7 @@ final class WhoopService {
         }
         if let c = (cycle["records"] as? [[String: Any]])?.first {
             t.strain = ((c["score"] as? [String: Any])?["strain"] as? NSNumber)?.doubleValue
+            t.steps = WhoopSteps.count(c)
             if let start = c["start"] as? String { t.cycleStart = ISO8601DateFormatter.whoop.date(from: start) }
         }
         return t
@@ -188,6 +189,16 @@ final class WhoopService {
         } catch {
             return nil
         }
+    }
+
+    /// Steps per day from WHOOP cycles (nil when not connected or WHOOP sends no steps).
+    @MainActor
+    func stepDays(days: Int = 30, now: Date = Date()) async -> [Date: Int]? {
+        guard isConnected else { return nil }
+        guard let cycles = try? await pages("/developer/v2/cycle", start: now.addingTimeInterval(-Double(days) * 86400), end: now)
+        else { return nil }
+        let out = WhoopSteps.byDay(cycles)
+        return out.isEmpty ? nil : out
     }
 
     /// Every record between two times, following WHOOP's pages (25 per page).

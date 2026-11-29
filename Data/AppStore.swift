@@ -1901,10 +1901,29 @@ extension AppStore {
         set { withMutation(keyPath: \.stepsByDay) { Self.store(newValue, key: "health.stepsByDay") } }
     }
     var stepsToday: Int? { stepsByDay[Habits.dayKey(Date())] }
+    /// "whoop" once WHOOP has sent steps; then Apple Health steps are no longer used.
+    var stepsFromWhoop: Bool { UserDefaults.standard.string(forKey: "steps.source") == "whoop" }
+
+    /// WHOOP steps (per WHOOP day). Replace Apple Health steps for every day WHOOP has.
+    func refreshWhoopSteps(today: Int?, _ fetch: () async -> [Date: Int]?) async {
+        var out = stepsByDay
+        let key = "whoop.stepsFetched"
+        let stale = (UserDefaults.standard.object(forKey: key) as? Date).map { Date().timeIntervalSince($0) > 3600 } ?? true
+        if stale, let days = await fetch() {
+            UserDefaults.standard.set(Date(), forKey: key)
+            for (d, n) in days { out[Habits.dayKey(d)] = n }
+            UserDefaults.standard.set("whoop", forKey: "steps.source")
+        }
+        if let today {
+            out[Habits.dayKey(Date())] = today
+            UserDefaults.standard.set("whoop", forKey: "steps.source")
+        }
+        if out != stepsByDay { stepsByDay = out }
+    }
     static let stepsTarget = 8000
 
     func refreshSteps(force: Bool = false, _ fetch: () async -> [Date: Int]?) async {
-        guard force || healthStepsConnected else { return }
+        guard force || healthStepsConnected, !stepsFromWhoop else { return }
         let key = "health.stepsFetched"
         if !force, let last = UserDefaults.standard.object(forKey: key) as? Date, Date().timeIntervalSince(last) < 300 { return }
         guard let days = await fetch() else { return }

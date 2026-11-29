@@ -10,6 +10,8 @@ public struct WhoopToday: Codable, Equatable, Sendable {
     public var strain: Double?
     /// Start of the WHOOP day (cycle) these belong to.
     public var cycleStart: Date?
+    /// Steps so far in this WHOOP day (wake-up to wake-up).
+    public var steps: Int?
     public var fetchedAt: Date
 
     public init(recovery: Int? = nil, hrv: Double? = nil, restingHR: Int? = nil, sleepHours: Double? = nil,
@@ -26,6 +28,27 @@ public struct WhoopToday: Codable, Equatable, Sendable {
 }
 
 /// Turns WHOOP recovery into the readiness chip and a coach line.
+/// Steps from WHOOP cycles (`step_count`, added to the developer API in Sept 2026).
+public enum WhoopSteps {
+    /// The step count on one cycle record (top level or inside the score).
+    public static func count(_ cycle: [String: Any]) -> Int? {
+        let raw = cycle["step_count"] ?? (cycle["score"] as? [String: Any])?["step_count"]
+        guard let n = (raw as? NSNumber)?.intValue, n >= 0, n < 200_000 else { return nil }
+        return n
+    }
+
+    /// Steps per calendar day the cycle started on (the WHOOP day you woke up on).
+    public static func byDay(_ cycles: [[String: Any]], calendar: Calendar = .current) -> [Date: Int] {
+        var out: [Date: Int] = [:]
+        for c in cycles {
+            guard let n = count(c), let start = (c["start"] as? String).flatMap(WhoopDate.parse) else { continue }
+            let d = calendar.startOfDay(for: start)
+            out[d] = max(out[d] ?? 0, n)
+        }
+        return out
+    }
+}
+
 public enum WhoopReadiness {
     public enum Zone: String, Sendable { case green, yellow, red }
 

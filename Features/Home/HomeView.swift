@@ -220,9 +220,10 @@ struct HomeView: View {
                  icon: "figure.run", good: store.cardioThisWeek >= Program.cardioGoalMinutes),
         ]
         if let steps = store.stepsToday {
-            out.append(Tile(id: "steps", value: steps.formatted(), label: "Steps today (goal \(AppStore.stepsTarget.formatted()))",
+            out.append(Tile(id: "steps", value: steps.formatted(),
+                            label: (store.stepsFromWhoop ? "WHOOP steps today" : "Steps today") + " (goal \(AppStore.stepsTarget.formatted()))",
                             icon: "shoeprints.fill", good: steps >= AppStore.stepsTarget))
-        } else if !store.healthStepsConnected {
+        } else if !store.healthStepsConnected && !whoop.isConnected {
             out.append(Tile(id: "steps", value: "–", label: "Steps · tap to connect Apple Health", icon: "shoeprints.fill",
                             tap: { Task { await store.refreshSteps(force: true) { await HealthService.shared.stepDays(since: Date().addingTimeInterval(-30 * 86400)) } } }))
         }
