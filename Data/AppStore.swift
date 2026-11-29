@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import os
 import SwiftData
+import UserNotifications
 import WidgetKit
 import Hybrid12Engine
 
@@ -2099,4 +2100,63 @@ extension AppStore {
     }
 
     var gymSetupDone: Bool { UserDefaults.standard.bool(forKey: "gym.setupDone") }
+}
+
+// MARK: - Infrared sauna (Nov 29)
+
+extension AppStore {
+    /// Sessions typed or timed in the app (WHOOP "Sauna" activities are added on top).
+    var saunaLogged: [SaunaSession] {
+        get { access(keyPath: \.saunaLogged); return Self.load([SaunaSession].self, key: "sauna.sessions") ?? [] }
+        set { withMutation(keyPath: \.saunaLogged) { Self.store(newValue.sorted { $0.date < $1.date }.suffix(500), key: "sauna.sessions") } }
+    }
+
+    var saunaSessions: [SaunaSession] { Sauna.merged(saunaLogged, whoop: whoopWorkouts) }
+
+    var saunaStartedAt: Date? {
+        get { access(keyPath: \.saunaStartedAt); return UserDefaults.standard.object(forKey: "sauna.startedAt") as? Date }
+        set { withMutation(keyPath: \.saunaStartedAt) { UserDefaults.standard.set(newValue, forKey: "sauna.startedAt") } }
+    }
+
+    var saunaPlannedMinutes: Int {
+        get { access(keyPath: \.saunaPlannedMinutes); let m = UserDefaults.standard.integer(forKey: "sauna.minutes"); return m > 0 ? m : 25 }
+        set { withMutation(keyPath: \.saunaPlannedMinutes) { UserDefaults.standard.set(newValue, forKey: "sauna.minutes") } }
+    }
+
+    /// Starts the clock and sets a "time's up" notification.
+    func startSauna(minutes: Int) {
+        saunaPlannedMinutes = minutes
+        saunaStartedAt = Date()
+        let content = UNMutableNotificationContent()
+        content.title = "Sauna: \(minutes) minutes"
+        content.body = "Time's up. Cool down slowly and drink some water. Open the app to log it."
+        content.sound = .default
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        center.add(UNNotificationRequest(identifier: "sauna.end", content: content,
+                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: Double(minutes * 60), repeats: false)))
+    }
+
+    /// Logs the time since the start (or the planned minutes if it ran long and you forgot).
+    @discardableResult
+    func finishSauna(now: Date = Date()) -> SaunaSession? {
+        guard let start = saunaStartedAt else { return nil }
+        var minutes = Int((now.timeIntervalSince(start) / 60).rounded())
+        if minutes > saunaPlannedMinutes + 30 { minutes = saunaPlannedMinutes }
+        cancelSauna()
+        guard minutes >= 1 else { return nil }
+        let s = SaunaSession(date: start, minutes: minutes)
+        saunaLogged.append(s)
+        return s
+    }
+
+    func cancelSauna() {
+        saunaStartedAt = nil
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["sauna.end"])
+    }
+
+    func logSauna(_ s: SaunaSession) { saunaLogged.append(s) }
+    func deleteSauna(_ id: String) { saunaLogged.removeAll { $0.id == id } }
+
+    var saunaEffect: Int? { Sauna.recoveryEffect(saunaSessions, days: whoopDays) }
 }

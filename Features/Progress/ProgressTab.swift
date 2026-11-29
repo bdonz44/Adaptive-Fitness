@@ -61,6 +61,7 @@ extension ProgressTab {
         case "recent": RecentSessionsCard()
         case "easyhard": EasyHardCard()
         case "longevity": LongevityCard()
+        case "sauna": SaunaCard()
         default: EmptyView()
         }
     }

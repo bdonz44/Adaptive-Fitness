@@ -45,6 +45,8 @@ extension AppStore {
         if let g = goal { lines.append("Goal: \(g.title(liftName: g.liftID.flatMap { catalog.exercise($0)?.name }))." + (goalStatus.map { " " + $0.text } ?? "")) }
         if let day = dayNote { lines.append(day) }
         if let e = activeEvent { lines.append("Event: " + EventPlan.headline(e, now: Date())) }
+        let sauna = Sauna.lastSevenDays(saunaSessions, now: Date())
+        if sauna.count > 0 { lines.append("Infrared sauna: \(sauna.count) sessions, \(sauna.minutes) min in the last 7 days.") }
         return lines.joined(separator: "\n")
     }
 

@@ -82,6 +82,7 @@ struct HomeView: View {
         case "since": sinceStart
         case "habits": HabitsCard()
         case "event": EventCountdownCard()
+        case "sauna": SaunaCard()
         default: EmptyView()
         }
     }
