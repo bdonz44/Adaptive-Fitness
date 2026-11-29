@@ -37,6 +37,14 @@ import Testing
         #expect(WhoopWorkout.match(w, start: w[0].start, end: w[0].end) == nil)
     }
 
+    @Test func editedWhoopSessionDoesNotComeBack() {
+        let w = WhoopWorkout(start: day(-1), end: day(-1).addingTimeInterval(1500), sport: "Sauna", strain: nil, averageHR: nil, maxHR: nil, kilojoules: nil, zoneSeconds: [])
+        var saved = Sauna.merged([], whoop: [w])
+        saved[0].date = day(-1).addingTimeInterval(5 * 3600)
+        #expect(Sauna.merged(saved, whoop: [w]).count == 1)
+        #expect(Sauna.unique(saved + saved).count == 1)
+    }
+
     @Test func saunaIsNeverCardio() {
         let w = WhoopWorkout(start: day(0), end: day(0).addingTimeInterval(1800), sport: "Sauna", strain: nil, averageHR: nil, maxHR: nil, kilojoules: nil, zoneSeconds: [])
         #expect(!WhoopCardio.counts(w, sessionsFinished: []))

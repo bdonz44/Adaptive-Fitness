@@ -5,6 +5,8 @@ import Hybrid12Engine
 struct SaunaCard: View {
     @Environment(AppStore.self) private var store
     @State private var logging = false
+    @State private var editing: SaunaSession?
+    @State private var showAll = false
     @State private var minutes = 25
 
     var body: some View {
@@ -68,48 +70,106 @@ struct SaunaCard: View {
                 .font(.caption).foregroundStyle(look.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(sessions.suffix(3).reversed()) { s in
-                HStack {
-                    Text(s.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
-                    Spacer()
-                    Text("\(s.minutes) min" + (s.tempF.map { " · \($0)°F" } ?? "") + (s.fromWhoop ? " · WHOOP" : ""))
-                        .foregroundStyle(look.secondary)
-                }
-                .font(.subheadline)
-                .contextMenu {
-                    if !s.fromWhoop { Button("Delete", role: .destructive) { store.deleteSauna(s.id) } }
-                }
+                SaunaRow(session: s) { editing = s }
+            }
+            if sessions.count > 3 {
+                Button("All \(sessions.count) sessions") { showAll = true }.font(.subheadline.weight(.semibold))
+            }
+            if !sessions.isEmpty {
+                Text("Tap a session to change or delete it.").font(.caption2).foregroundStyle(look.secondary)
             }
         }
         .onAppear { minutes = store.saunaPlannedMinutes }
         .sheet(isPresented: $logging) { SaunaLogSheet() }
+        .sheet(item: $editing) { SaunaLogSheet(existing: $0) }
+        .sheet(isPresented: $showAll) { SaunaHistorySheet() }
+    }
+}
+
+struct SaunaRow: View {
+    let session: SaunaSession
+    let tap: () -> Void
+    var body: some View {
+        let s = session
+        Button(action: tap) {
+            HStack {
+                Text(s.date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
+                Spacer()
+                Text("\(s.minutes) min" + (s.tempF.map { " · \($0)°F" } ?? "") + (s.fromWhoop ? " · WHOOP" : ""))
+                    .foregroundStyle(Theme.look.secondary)
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.look.secondary)
+            }
+            .font(.subheadline)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct SaunaHistorySheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: SaunaSession?
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(store.saunaSessions.reversed()) { s in
+                    SaunaRow(session: s) { editing = s }
+                        .swipeActions { Button("Delete", role: .destructive) { store.deleteSauna(s.id) } }
+                }
+            }
+            .navigationTitle("Sauna sessions")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .sheet(item: $editing) { SaunaLogSheet(existing: $0) }
+        }
     }
 }
 
 struct SaunaLogSheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    var existing: SaunaSession? = nil
     @State private var date = Date()
     @State private var minutes = 25
     @State private var temp = ""
+    @State private var loaded = false
 
     var body: some View {
         NavigationStack {
             Form {
                 DatePicker("When", selection: $date, in: ...Date())
-                Stepper("\(minutes) minutes", value: $minutes, in: 5...90, step: 5)
+                Stepper("\(minutes) minutes", value: $minutes, in: 1...120)
                 TextField("Temperature °F (optional)", text: $temp).keyboardType(.numberPad)
+                if let existing {
+                    if existing.fromWhoop {
+                        Text("From WHOOP. Changes are kept here; deleting it won't bring it back.")
+                            .font(.caption).foregroundStyle(Theme.look.secondary)
+                    }
+                    Button("Delete this session", role: .destructive) {
+                        store.deleteSauna(existing.id)
+                        dismiss()
+                    }
+                }
             }
-            .navigationTitle("Log a sauna")
+            .navigationTitle(existing == nil ? "Log a sauna" : "Edit sauna")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        store.logSauna(SaunaSession(date: date, minutes: minutes, tempF: Int(temp)))
+                        var s = SaunaSession(id: existing?.id ?? UUID().uuidString, date: date, minutes: minutes,
+                                             tempF: Int(temp), fromWhoop: existing?.fromWhoop ?? false)
+                        s.fromWhoop = existing?.fromWhoop ?? false
+                        store.updateSauna(s)
                         dismiss()
                     }.bold()
                 }
             }
+            .onAppear {
+                guard !loaded, let e = existing else { return }
+                loaded = true
+                date = e.date; minutes = e.minutes; temp = e.tempF.map(String.init) ?? ""
+            }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }

@@ -28,17 +28,25 @@ public enum Sauna {
     /// Your logged sessions plus WHOOP "Sauna" activities (a WHOOP one within 2 hours of a logged one is the same visit).
     public static func merged(_ logged: [SaunaSession], whoop: [WhoopWorkout]) -> [SaunaSession] {
         var out = logged
+        let ids = Set(logged.map(\.id))
         for w in whoop where isSauna(w) {
-            guard !logged.contains(where: { abs($0.date.timeIntervalSince(w.start)) < 2 * 3600 }) else { continue }
+            let id = "whoop-\(Int(w.start.timeIntervalSince1970))"
+            guard !ids.contains(id), !logged.contains(where: { abs($0.date.timeIntervalSince(w.start)) < 2 * 3600 }) else { continue }
             let minutes = Int((w.end.timeIntervalSince(w.start) / 60).rounded())
             guard minutes >= 3 else { continue }
-            out.append(SaunaSession(id: "whoop-\(Int(w.start.timeIntervalSince1970))", date: w.start, minutes: minutes, fromWhoop: true))
+            out.append(SaunaSession(id: id, date: w.start, minutes: minutes, fromWhoop: true))
         }
         return out.sorted { $0.date < $1.date }
     }
 
     public static func isSauna(_ w: WhoopWorkout) -> Bool {
         (w.sport ?? "").lowercased().contains("sauna")
+    }
+
+    /// One copy of each session (by id), oldest first.
+    public static func unique(_ sessions: [SaunaSession]) -> [SaunaSession] {
+        var seen = Set<String>()
+        return sessions.filter { seen.insert($0.id).inserted }.sorted { $0.date < $1.date }
     }
 
     /// Sessions and minutes in a stretch of days.

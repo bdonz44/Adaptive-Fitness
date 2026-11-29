@@ -676,7 +676,8 @@ final class AppStore {
         whoopWorkouts = list
         if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: "whoop.recentWorkouts") }
         // WHOOP "Sauna" activities are kept for good (the fetch only covers 14 days).
-        let newSauna = Sauna.merged(saunaLogged, whoop: list).filter(\.fromWhoop)
+        let known = Set(saunaLogged.map(\.id)).union(saunaHidden)
+        let newSauna = Sauna.merged(saunaLogged, whoop: list).filter { $0.fromWhoop && !known.contains($0.id) }
         if !newSauna.isEmpty { saunaLogged += newSauna }
     }
 
@@ -2129,11 +2130,26 @@ extension AppStore {
 extension AppStore {
     /// Sessions typed or timed in the app (WHOOP "Sauna" activities are added on top).
     var saunaLogged: [SaunaSession] {
-        get { access(keyPath: \.saunaLogged); return Self.load([SaunaSession].self, key: "sauna.sessions") ?? [] }
+        get { access(keyPath: \.saunaLogged); return Sauna.unique(Self.load([SaunaSession].self, key: "sauna.sessions") ?? []) }
         set { withMutation(keyPath: \.saunaLogged) { Self.store(newValue.sorted { $0.date < $1.date }.suffix(500), key: "sauna.sessions") } }
     }
 
-    var saunaSessions: [SaunaSession] { Sauna.merged(saunaLogged, whoop: whoopWorkouts) }
+    var saunaSessions: [SaunaSession] {
+        let hidden = saunaHidden
+        return Sauna.merged(saunaLogged, whoop: whoopWorkouts).filter { !hidden.contains($0.id) }
+    }
+
+    /// WHOOP saunas you deleted: never brought back.
+    var saunaHidden: Set<String> {
+        get { access(keyPath: \.saunaHidden); return Set(UserDefaults.standard.stringArray(forKey: "sauna.hidden") ?? []) }
+        set { withMutation(keyPath: \.saunaHidden) { UserDefaults.standard.set(Array(newValue), forKey: "sauna.hidden") } }
+    }
+
+    func updateSauna(_ s: SaunaSession) {
+        var list = saunaLogged
+        if let i = list.firstIndex(where: { $0.id == s.id }) { list[i] = s } else { list.append(s) }
+        saunaLogged = list
+    }
 
     var saunaStartedAt: Date? {
         get { access(keyPath: \.saunaStartedAt); return UserDefaults.standard.object(forKey: "sauna.startedAt") as? Date }
@@ -2178,7 +2194,10 @@ extension AppStore {
     }
 
     func logSauna(_ s: SaunaSession) { saunaLogged.append(s) }
-    func deleteSauna(_ id: String) { saunaLogged.removeAll { $0.id == id } }
+    func deleteSauna(_ id: String) {
+        saunaLogged.removeAll { $0.id == id }
+        if id.hasPrefix("whoop-") { saunaHidden.insert(id) }
+    }
 
     var saunaEffect: Int? { Sauna.recoveryEffect(saunaSessions, days: whoopDays) }
 }
