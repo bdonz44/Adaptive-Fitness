@@ -675,6 +675,9 @@ final class AppStore {
         guard let list = await fetch(now.addingTimeInterval(-14 * 86400), now) else { return }
         whoopWorkouts = list
         if let data = try? JSONEncoder().encode(list) { UserDefaults.standard.set(data, forKey: "whoop.recentWorkouts") }
+        // WHOOP "Sauna" activities are kept for good (the fetch only covers 14 days).
+        let newSauna = Sauna.merged(saunaLogged, whoop: list).filter(\.fromWhoop)
+        if !newSauna.isEmpty { saunaLogged += newSauna }
     }
 
     func coachNotes(now: Date = Date()) -> [CoachNote] {

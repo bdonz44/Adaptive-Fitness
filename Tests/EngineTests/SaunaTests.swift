@@ -19,6 +19,13 @@ import Testing
         #expect(all.first?.minutes == 30)
     }
 
+    @Test func savingWhoopSessionsDoesNotDuplicate() {
+        let w = WhoopWorkout(start: day(-1), end: day(-1).addingTimeInterval(1500), sport: "Sauna", strain: nil, averageHR: nil, maxHR: nil, kilojoules: nil, zoneSeconds: [])
+        let saved = Sauna.merged([], whoop: [w])
+        #expect(saved.count == 1)
+        #expect(Sauna.merged(saved, whoop: [w]).count == 1)
+    }
+
     @Test func saunaIsNeverCardio() {
         let w = WhoopWorkout(start: day(0), end: day(0).addingTimeInterval(1800), sport: "Sauna", strain: nil, averageHR: nil, maxHR: nil, kilojoules: nil, zoneSeconds: [])
         #expect(!WhoopCardio.counts(w, sessionsFinished: []))
