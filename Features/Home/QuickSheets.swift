@@ -12,6 +12,7 @@ struct QuickWeightSheet: View {
                 Text("Last: \(lb(last.pounds)) lb on \(last.date.formatted(.dateTime.month(.abbreviated).day()))")
                     .font(.subheadline).foregroundStyle(Theme.secondary)
             }
+            if store.weighInAfterSauna { SaunaWeighInWarning() }
             LogField(placeholder: "Weight", unit: "lb") { store.addWeighIn($0); dismiss() }
             Text("Same time, same conditions: first thing in the morning after the bathroom.")
                 .font(.caption).foregroundStyle(Theme.secondary)

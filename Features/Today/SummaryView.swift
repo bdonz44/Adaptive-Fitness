@@ -52,6 +52,8 @@ struct SummaryView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 24)
 
+                SaunaAfterTraining()
+
                 ForEach(summary.milestones) { m in
                     HStack(spacing: 14) {
                         Image(systemName: "trophy.fill").font(.system(size: 34)).foregroundStyle(look.onAccent)

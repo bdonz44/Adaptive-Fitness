@@ -66,6 +66,14 @@ struct SaunaCard: View {
                 Text("Your WHOOP recovery the morning after a sauna: \(e >= 0 ? "+" : "")\(e)% vs other days.")
                     .font(.subheadline.weight(.semibold))
             }
+            if let timing = store.saunaTiming {
+                Label(timing, systemImage: "clock.badge.checkmark").font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let advice = store.saunaEventAdvice {
+                Label(advice, systemImage: "flag.checkered").font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(Sauna.tip(lastSession: sessions.last, trainedToday: store.loggedToday, now: Date()))
                 .font(.caption).foregroundStyle(look.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -171,5 +179,39 @@ struct SaunaLogSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+    }
+}
+
+/// Shown on the weigh-in screens within 12 hours of a sauna.
+struct SaunaWeighInWarning: View {
+    var body: some View {
+        Label(Sauna.weighInWarning, systemImage: "drop.triangle")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Finish screen: sauna now?
+struct SaunaAfterTraining: View {
+    @Environment(AppStore.self) private var store
+    var body: some View {
+        if !store.saunaToday {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "flame.fill").font(.title2).foregroundStyle(Theme.look.accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Sauna?").font(.headline)
+                    Text(store.saunaEventAdvice ?? "Right after training is the best time: 20-30 minutes, water first. Start the timer on the sauna card.")
+                        .font(.subheadline).foregroundStyle(Theme.look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button { store.startSauna(minutes: store.saunaPlannedMinutes) } label: {
+                        Label("Start a \(store.saunaPlannedMinutes)-min sauna", systemImage: "timer").font(.subheadline.weight(.semibold))
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .lookCard()
+        }
     }
 }

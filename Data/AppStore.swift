@@ -2201,3 +2201,24 @@ extension AppStore {
 
     var saunaEffect: Int? { Sauna.recoveryEffect(saunaSessions, days: whoopDays) }
 }
+
+// MARK: - Sauna and training (Nov 29)
+
+extension AppStore {
+    var saunaToday: Bool { saunaSessions.contains { Calendar.current.isDateInToday($0.date) } || saunaStartedAt != nil }
+
+    /// "Sauna after training" / "train first" for today (nil when nothing useful to say).
+    var saunaTiming: String? {
+        let trainingLeft = !loggedToday && (draft.startedAt != nil || draft.hasAnyInput)
+        return Sauna.timing(trainedToday: loggedToday, trainingLeft: trainingLeft, inSaunaToday: saunaToday)
+    }
+
+    /// A weigh-in right now would read light after a recent sauna.
+    var weighInAfterSauna: Bool { Sauna.skewsWeighIn(at: Date(), sessions: saunaSessions) != nil }
+
+    func saunaReviewLine(from start: Date, to end: Date) -> String? {
+        Sauna.reviewLine(saunaSessions, from: start, to: end, effect: saunaEffect)
+    }
+
+    var saunaEventAdvice: String? { activeEvent.flatMap { Sauna.eventAdvice($0, now: Date()) } }
+}

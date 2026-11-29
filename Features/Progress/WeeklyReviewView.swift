@@ -96,6 +96,12 @@ struct WeeklyReviewView: View {
                         }
                     }
 
+                    if let sauna = store.saunaReviewLine(from: r.start, to: r.end) {
+                        Card(title: "Sauna") {
+                            Text(sauna).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+
                     Card(title: "Next") {
                         Text(r.nextWeek).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     }

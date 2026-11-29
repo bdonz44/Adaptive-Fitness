@@ -183,6 +183,10 @@ struct EventCountdownCard: View {
                     Text("\(e.title) · \(EventPlan.phase(e, now: Date()).name)").font(.headline)
                     Text(EventPlan.headline(e, now: Date())).font(.subheadline).foregroundStyle(look.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let heat = store.saunaEventAdvice {
+                        Label(heat, systemImage: "flame").font(.caption).foregroundStyle(look.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             .padding(14)

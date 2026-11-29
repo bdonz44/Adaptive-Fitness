@@ -350,6 +350,7 @@ struct BodyweightCard: View {
             MeasureSummary(points: entries.map { ($0.date, $0.pounds) }, unit: "lb") { index in
                 store.removeWeighIn(entries[index])
             }
+            if store.weighInAfterSauna { SaunaWeighInWarning() }
             LogField(placeholder: "Today's weight", unit: "lb") { store.addWeighIn($0) }
         }
     }

@@ -102,3 +102,58 @@ public enum Sauna {
             : "Infrared runs cooler (120-150°F): 20-40 minutes. Get out if you feel dizzy."
     }
 }
+
+// MARK: - Sauna and training (Nov 29)
+
+extension Sauna {
+    /// When to go today. `trainedToday`: a session is finished; `trainingLeft`: a session is still to come today.
+    public static func timing(trainedToday: Bool, trainingLeft: Bool, inSaunaToday: Bool) -> String? {
+        if inSaunaToday { return nil }
+        if trainedToday { return "Best time is now: right after training, while you're warm. Drink water first." }
+        if trainingLeft { return "Train first, sauna after. Heat before lifting saps strength." }
+        return nil
+    }
+
+    /// A weigh-in this soon after a sauna reads light (water loss).
+    public static let weighInHours = 12.0
+
+    /// The sauna that would make a weigh-in at `date` read light, if any.
+    public static func skewsWeighIn(at date: Date, sessions: [SaunaSession]) -> SaunaSession? {
+        sessions.last { s in
+            let end = s.date.addingTimeInterval(Double(s.minutes) * 60)
+            let since = date.timeIntervalSince(end)
+            return since >= -Double(s.minutes) * 60 && since < weighInHours * 3600
+        }
+    }
+
+    public static let weighInWarning = "Within 12 hours of a sauna: probably 1-2 lb of water light. Weigh again tomorrow morning for a true number."
+
+    /// One line for the weekly review.
+    public static func reviewLine(_ sessions: [SaunaSession], from start: Date, to end: Date, effect: Int?) -> String? {
+        let t = total(sessions, from: start, to: end)
+        guard t.count > 0 || effect != nil else { return nil }
+        var line = "Sauna: \(t.count) session\(t.count == 1 ? "" : "s"), \(t.minutes) min"
+        line += t.count >= weeklyTarget ? " (target hit)." : " (target \(weeklyTarget))."
+        if let effect {
+            line += " Your WHOOP recovery the morning after: \(effect >= 0 ? "+" : "")\(effect)% vs other days."
+        }
+        return line
+    }
+
+    /// Event mode: heat training before endurance events, then ease off.
+    public static func eventAdvice(_ e: RaceEvent, now: Date, calendar: Calendar = .current) -> String? {
+        guard [.hyrox, .obstacle, .run5k, .run10k, .half, .fight].contains(e.kind) else { return nil }
+        switch EventPlan.phase(e, now: now, calendar: calendar) {
+        case .sharpen:
+            return "Heat block for \(e.title): a sauna right after 2-3 sessions a week (20-30 min). It builds blood volume and heat tolerance for race day."
+        case .taper:
+            return "Taper: keep saunas short (15-20 min) and stop 3 days before \(e.title)."
+        case .raceWeek:
+            return "No sauna until after \(e.title): arrive fresh and hydrated."
+        case .recover:
+            return "Easy sauna sessions help you feel better this week. Hydrate."
+        default:
+            return nil
+        }
+    }
+}

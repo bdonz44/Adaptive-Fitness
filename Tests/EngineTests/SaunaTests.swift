@@ -85,3 +85,38 @@ import Testing
         #expect(Sauna.streak(s, now: Date()) == 2)
     }
 }
+
+@Suite struct SaunaTrainingTests {
+    @Test func timingFollowsTheDay() {
+        #expect(Sauna.timing(trainedToday: true, trainingLeft: false, inSaunaToday: false)?.contains("now") == true)
+        #expect(Sauna.timing(trainedToday: false, trainingLeft: true, inSaunaToday: false)?.contains("Train first") == true)
+        #expect(Sauna.timing(trainedToday: true, trainingLeft: false, inSaunaToday: true) == nil)
+    }
+
+    @Test func weighInAfterSaunaIsFlagged() {
+        let s = SaunaSession(date: Date(timeIntervalSince1970: 1_000_000), minutes: 30)
+        let end = s.date.addingTimeInterval(1800)
+        #expect(Sauna.skewsWeighIn(at: end.addingTimeInterval(3600), sessions: [s]) != nil)
+        #expect(Sauna.skewsWeighIn(at: end.addingTimeInterval(13 * 3600), sessions: [s]) == nil)
+        #expect(Sauna.skewsWeighIn(at: s.date.addingTimeInterval(-3600), sessions: [s]) == nil)
+    }
+
+    @Test func reviewLine() {
+        let now = Date()
+        let s = (0..<3).map { SaunaSession(date: now.addingTimeInterval(Double(-$0) * 86400 - 60), minutes: 20) }
+        let line = Sauna.reviewLine(s, from: now.addingTimeInterval(-7 * 86400), to: now, effect: 4)
+        #expect(line?.contains("3 sessions, 60 min (target hit)") == true)
+        #expect(line?.contains("+4%") == true)
+        #expect(Sauna.reviewLine([], from: now.addingTimeInterval(-7 * 86400), to: now, effect: nil) == nil)
+    }
+
+    @Test func eventPhases() {
+        let cal = Calendar.current
+        let now = cal.startOfDay(for: Date())
+        let race = { (d: Int, k: RaceEvent.Kind) in RaceEvent(kind: k, date: cal.date(byAdding: .day, value: d, to: now)!) }
+        #expect(Sauna.eventAdvice(race(20, .hyrox), now: now)?.contains("Heat block") == true)
+        #expect(Sauna.eventAdvice(race(2, .run5k), now: now)?.contains("No sauna") == true)
+        #expect(Sauna.eventAdvice(race(60, .hyrox), now: now) == nil)
+        #expect(Sauna.eventAdvice(race(20, .other), now: now) == nil)
+    }
+}
