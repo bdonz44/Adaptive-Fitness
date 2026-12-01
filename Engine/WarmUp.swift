@@ -45,6 +45,18 @@ public enum WarmUp {
         return steps
     }
 
+    /// Saved with the session (key "_warmup") so warm-up pounds count. Never counts as work sets.
+    public static let entryKey = "_warmup"
+
+    /// The ticked warm-up steps as done sets (hand-edited weights win). Steps without a weight are skipped.
+    public static func logged(_ steps: [WarmUpStep], ticks: [Int], edited: (Int) -> Double?) -> LoggedItem? {
+        let sets: [LoggedSet] = Set(ticks).sorted().compactMap { i in
+            guard steps.indices.contains(i), let w = edited(i) ?? steps[i].weight, w > 0 else { return nil }
+            return LoggedSet(weight: w, reps: steps[i].reps, ticked: true)
+        }
+        return sets.isEmpty ? nil : LoggedItem(sets: sets)
+    }
+
     /// "(W - 45) / 2 per side" or "empty bar".
     public static func plates(_ w: Double) -> String {
         if w <= 45 { return "empty bar" }

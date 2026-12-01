@@ -535,7 +535,7 @@ final class AppStore {
         var done: [(exerciseID: String, sets: Int)] = []
         for log in stored where log.slot != Slot.R.rawValue {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries), let slot = Slot(rawValue: log.slot) else { continue }
-            let needsRebuild = entries.contains { $0.key != SessionHeart.entryKey && $0.value.exerciseID == nil }
+            let needsRebuild = entries.contains { !$0.key.hasPrefix("_") && $0.value.exerciseID == nil }
             var rebuilt: Session? = nil
             if needsRebuild {
                 var ctx = SessionDraft(slot: slot, state: program).context(for: program)
@@ -1045,6 +1045,8 @@ final class AppStore {
         let heartSummary = started.flatMap { heart?($0, now) }
         let s = session
         var savedEntries = draft.entries
+        // Ticked warm-up sets go with the session so their pounds count (never as work sets).
+        if let warm = warmUpLogged { savedEntries[WarmUp.entryKey] = warm }
         for item in s.items { if let id = item.exerciseID, savedEntries[item.key] != nil { savedEntries[item.key]?.exerciseID = id } }
         SessionHeart.write(heartSummary.map(SessionHeart.init(live:)), into: &savedEntries)
         // Heart-rate recovery after the interval rounds (needs the live strap).
@@ -1399,7 +1401,7 @@ extension AppStore {
         for log in stored where log.slot != Slot.R.rawValue {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries), let slot = Slot(rawValue: log.slot) else { continue }
             var rebuilt: Session? = nil
-            if entries.contains(where: { $0.key != SessionHeart.entryKey && $0.value.exerciseID == nil }) {
+            if entries.contains(where: { !$0.key.hasPrefix("_") && $0.value.exerciseID == nil }) {
                 var ctx = SessionDraft(slot: slot, state: program).context(for: program)
                 ctx.week = log.week
                 ctx.gear = gear
@@ -1744,7 +1746,8 @@ extension AppStore {
     /// Today's session so far, and the last time you did it.
     var poundsNow: (now: Double, last: Double?) {
         let s = session
-        return (SessionInsights.stats(session: s, entries: draft.entries).volume, lastPounds(title: s.title))
+        let warm = warmUpLogged.map { Volume.of(entries: [WarmUp.entryKey: $0]) } ?? 0
+        return (SessionInsights.stats(session: s, entries: draft.entries).volume + warm, lastPounds(title: s.title))
     }
 }
 
@@ -2013,7 +2016,7 @@ extension AppStore {
         for log in all {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries) else { continue }
             for (key, item) in entries.sorted(by: { $0.key < $1.key }) where key != SessionHeart.entryKey {
-                let name = item.exerciseID.flatMap { catalog.exercise($0)?.name } ?? key
+                let name = key == WarmUp.entryKey ? "Warm-up" : item.exerciseID.flatMap { catalog.exercise($0)?.name } ?? key
                 for (i, s) in item.sets.enumerated() where s.isDone {
                     rows.append([f.string(from: log.date), q(log.title), String(log.week), q(name), String(i + 1),
                                  s.weight.map { lb($0) } ?? "", s.reps.map(String.init) ?? ""].joined(separator: ","))
@@ -2221,4 +2224,17 @@ extension AppStore {
     }
 
     var saunaEventAdvice: String? { activeEvent.flatMap { Sauna.eventAdvice($0, now: Date()) } }
+}
+
+// MARK: - Warm-up pounds (Dec 1)
+
+extension AppStore {
+    /// Today's ticked warm-up steps on the main lift, as logged sets.
+    var warmUpLogged: LoggedItem? {
+        guard !draft.warmTicks.isEmpty else { return nil }
+        let s = session
+        guard let item = s.items.first(where: { $0.kind == .main && $0.exerciseID != nil }), let id = item.exerciseID else { return nil }
+        let steps = WarmUp.ramp(lift: id, workWeight: weight(for: item, set: 0, in: s))
+        return WarmUp.logged(steps, ticks: draft.warmTicks) { draft.warmWeight(step: $0) }
+    }
 }
