@@ -154,7 +154,8 @@ struct TodayView: View {
         guard summary == nil else { return }
         timer.done()
         summary = store.finish(heart: { [heart] start, end in heart.summary(from: start, to: end) },
-                               recovery: { [heart] ends in Fitness.recovery(heart.samples, workEnds: ends) })
+                               recovery: { [heart] ends in Fitness.recovery(heart.samples, workEnds: ends) },
+                               samples: { [heart] in heart.samples })
         banner = nil
     }
 

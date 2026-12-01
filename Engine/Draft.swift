@@ -28,6 +28,8 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     public var days: Int?
     /// When each interval work round ended (for heart-rate recovery).
     public var workEnds: [Date]?
+    /// When each rest started (for recovery between sets).
+    public var restStarts: [Date]?
     /// A workout you built: today's session is this instead of the program's (slot R: never counts).
     public var custom: CustomWorkout?
     /// Main lifts saved from skipped sessions (2 sets each, today).
@@ -313,6 +315,7 @@ extension SessionDraft {
         program = c.lenient(ProgramID.self, .program)
         days = c.lenient(Int.self, .days)
         workEnds = c.lenient([Date].self, .workEnds)
+        restStarts = c.lenient([Date].self, .restStarts)
         custom = c.lenient(CustomWorkout.self, .custom)
         rescues = c.lenient([RescueLift].self, .rescues)
     }

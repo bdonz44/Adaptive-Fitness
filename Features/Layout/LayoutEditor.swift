@@ -32,6 +32,7 @@ enum Layouts {
         .init(id: "recent", name: "Recent sessions"),
         .init(id: "easyhard", name: "Easy vs hard (Zone 2)"), .init(id: "longevity", name: "Longevity tests"),
         .init(id: "sauna", name: "Infrared sauna"),
+        .init(id: "hearttrends", name: "Heart trends"),
     ]
 }
 

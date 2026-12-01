@@ -34,6 +34,7 @@ enum SetTick {
     /// longer after a grinder or a short set, shorter after an easy top-of-range set.
     static func startRest(after item: SessionItem, in session: Session, timer: RestTimer, store: AppStore,
                           reps: Int?, effort: CoachCues.Effort?) {
+        store.noteRestStart()
         if item.startsPair,
            let partner = session.items.first(where: { $0.pair == item.pair && $0.position == 1 }) {
             timer.start(seconds: RestTimer.transitionSeconds, label: "Transition to \(partner.name)")

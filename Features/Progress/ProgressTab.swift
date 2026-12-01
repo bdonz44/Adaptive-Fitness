@@ -62,6 +62,7 @@ extension ProgressTab {
         case "easyhard": EasyHardCard()
         case "longevity": LongevityCard()
         case "sauna": SaunaCard()
+        case "hearttrends": HeartTrendsCard()
         default: EmptyView()
         }
     }
@@ -437,6 +438,9 @@ struct RecentSessionsCard: View {
                         Text(log.date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
                             .font(.caption)
                             .foregroundStyle(Theme.secondary)
+                        if let t = log.heart?.trace, t.count >= 6 {
+                            HeartTraceChart(trace: t, height: 70)
+                        }
                         if let h = log.heart {
                             Label(h.line, systemImage: "heart.fill")
                                 .font(.caption)

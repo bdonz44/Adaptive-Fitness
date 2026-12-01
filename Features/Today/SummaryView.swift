@@ -106,6 +106,14 @@ struct SummaryView: View {
                 }
 
                 FinishHeartCard(summary: summary)
+                if let t = summary.trace, t.count >= 6 {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Heart rate, whole workout").font(.headline)
+                        HeartTraceChart(trace: t)
+                    }
+                    .padding(14)
+                    .lookCard()
+                }
 
                 SectionLabel(text: "Next time")
                 VStack(spacing: 0) {

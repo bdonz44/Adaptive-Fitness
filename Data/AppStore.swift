@@ -41,6 +41,8 @@ struct FinishSummary: Identifiable {
     var recovery: Int? = nil
     /// Pounds lifted the last time this same session was done.
     var lastPounds: Double? = nil
+    /// Heart rate every 10 seconds (the session graph).
+    var trace: [Int]? = nil
 }
 
 /// One row in "Recent sessions".
@@ -123,6 +125,8 @@ final class AppStore {
     }
     /// Every saved session heart rate (for the weekly zone 4-5 chart).
     private(set) var heartLogs: [(week: Int, heart: SessionHeart)] = []
+    /// Every saved session heart rate with its date (heart trends).
+    private(set) var heartPoints: [HeartTrends.Point] = []
     /// The coach's call after the last set ticked.
     private(set) var coachCue: (key: String, cue: CoachCues.Cue)?
     /// A weight change applied automatically after a set: the weights it replaced, for Undo.
@@ -178,6 +182,7 @@ final class AppStore {
             RecentLog(date: $0.date, title: $0.title, week: $0.week, heart: Self.heart(in: $0))
         }
         heartLogs = storedLogs.compactMap { log in Self.heart(in: log).map { (week: log.week, heart: $0) } }
+        heartPoints = storedLogs.compactMap { log in Self.heart(in: log).map { HeartTrends.Point(date: log.date, heart: $0) } }
         recoveryLogs = storedLogs.compactMap { log in Self.heart(in: log)?.recovery.map { (date: log.date, bpm: $0) } }
             .sorted { $0.date < $1.date }
         sessionVolumes = loadVolumes(storedLogs)
@@ -988,6 +993,7 @@ final class AppStore {
         save()
         if let i = recentLogs.firstIndex(where: { abs($0.date.timeIntervalSince(date)) < 1 }) { recentLogs[i].heart = heart }
         heartLogs = all.compactMap { l in Self.heart(in: l).map { (week: l.week, heart: $0) } }
+        heartPoints = all.compactMap { l in Self.heart(in: l).map { HeartTrends.Point(date: l.date, heart: $0) } }
     }
 
     /// Fills in WHOOP's numbers for past sessions saved without heart rate (last 120 days).
@@ -1040,7 +1046,7 @@ final class AppStore {
 
     /// `heart` gives the live heart rate recorded between two times (from the heart-rate monitor).
     func finish(now: Date = Date(), heart: ((Date, Date) -> HeartRate.Summary?)? = nil,
-                recovery: (([Date]) -> Int?)? = nil) -> FinishSummary {
+                recovery: (([Date]) -> Int?)? = nil, samples: (() -> [HeartRate.Sample])? = nil) -> FinishSummary {
         let started = draft.startedAt
         let heartSummary = started.flatMap { heart?($0, now) }
         let s = session
@@ -1055,8 +1061,25 @@ final class AppStore {
             SessionHeart.write(h, into: &savedEntries)
             recoveryLogs.append((date: now, bpm: drop))
         }
+        // The whole workout's heart rate: graph, recovery between sets, drift, heart rate at pace.
+        if let start = started, let all = samples?(), var h = SessionHeart.read(savedEntries) {
+            let inside = all.filter { $0.date >= start && $0.date <= now }
+            let trace = HeartTrends.trace(inside, from: start, to: now)
+            h.trace = trace.isEmpty ? nil : trace
+            let rests = (draft.restStarts ?? []).filter { $0 >= start }
+            h.restDrop = HeartTrends.restDrop(inside, restStarts: rests)
+            h.drift = HeartTrends.drift(inside, restStarts: rests)
+            if let ends = draft.workEnds, !ends.isEmpty,
+               let item = s.items.first(where: { draft.entries[$0.key]?.speed != nil }),
+               let speed = draft.entries[item.key]?.speed,
+               let bpm = HeartTrends.paceHeart(inside, workEnds: ends, workSeconds: item.intervalWork ?? 0) {
+                h.pace = PaceHeart(name: item.name, speed: speed, incline: draft.entries[item.key]?.incline ?? 0, bpm: bpm)
+            }
+            SessionHeart.write(h, into: &savedEntries)
+        }
         let paceNotes = adaptive.intervalPace ? progressPaces(session: s, date: now) : []
         let sessionPounds = SessionInsights.stats(session: s, entries: draft.entries).volume
+            + (savedEntries[WarmUp.entryKey].map { Volume.of(entries: [WarmUp.entryKey: $0]) } ?? 0)
         let lastSame = lastPounds(title: s.title, before: now)
         sessionVolumes.append((date: now, pounds: sessionPounds, title: s.title))
         cacheVolume(sessionPounds, for: now)
@@ -1084,7 +1107,10 @@ final class AppStore {
                                  title: s.title, readiness: s.readiness.rawValue,
                                  cardioMinutes: result.cardioMinutes, entries: Self.encode(savedEntries) ?? Data()))
         let savedHeart = SessionHeart.read(savedEntries)
-        if let h = savedHeart { heartLogs.insert((week: program.week, heart: h), at: 0) }
+        if let h = savedHeart {
+            heartLogs.insert((week: program.week, heart: h), at: 0)
+            heartPoints.append(HeartTrends.Point(date: now, heart: h))
+        }
         logs.insert(LogStamp(slot: s.slot, date: now), at: 0)
         weekLogs.insert((slot: s.slot.rawValue, week: program.week, date: now), at: 0)
         recentLogs.insert(RecentLog(date: now, title: s.title, week: program.week, heart: savedHeart), at: 0)
@@ -1103,10 +1129,10 @@ final class AppStore {
         let newMilestones = takeNewMilestones()
         return FinishSummary(title: s.title, changes: result.changes, cardioMinutes: result.cardioMinutes,
                              weekMessage: advance.message, minutes: workout?.minutes, setsDone: stats.setsDone,
-                             volume: stats.volume, records: records, weekDone: program.doneCount, undoState: undo,
+                             volume: sessionPounds, records: records, weekDone: program.doneCount, undoState: undo,
                              startedAt: started, finishedAt: now, heart: heartSummary, milestones: newMilestones,
                              paceNotes: paceNotes, recovery: SessionHeart.read(savedEntries)?.recovery,
-                             lastPounds: lastSame)
+                             lastPounds: lastSame, trace: SessionHeart.read(savedEntries)?.trace)
     }
 
     /// Skip marks a slot done with no log.
@@ -1178,6 +1204,7 @@ final class AppStore {
         logs = []
         weekLogs = []
         heartLogs = []
+        heartPoints = []
         recoveryLogs = []
         sessionVolumes = []
         UserDefaults.standard.removeObject(forKey: "volume.cache")
@@ -2237,4 +2264,20 @@ extension AppStore {
         let steps = WarmUp.ramp(lift: id, workWeight: weight(for: item, set: 0, in: s))
         return WarmUp.logged(steps, ticks: draft.warmTicks) { draft.warmWeight(step: $0) }
     }
+}
+
+// MARK: - Heart trends (Dec 1)
+
+extension AppStore {
+    /// A rest just started (recovery between sets is measured from here).
+    func noteRestStart(_ date: Date = Date()) {
+        guard draft.startedAt != nil else { return }
+        draft.restStarts = Array(((draft.restStarts ?? []) + [date]).suffix(200))
+        saveDraft()
+    }
+
+    var heartTrends: [HeartTrends.Trend] { HeartTrends.trends(heartPoints) }
+    var heartPaceLines: [String] { HeartTrends.paceLines(heartPoints) }
+    var heartFlags: [String] { HeartTrends.flags(heartPoints, now: Date()) }
+    var heartWeeklyLoad: [(start: Date, load: Double)] { HeartTrends.weeklyLoad(heartPoints, now: Date()) }
 }

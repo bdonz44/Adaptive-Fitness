@@ -206,6 +206,14 @@ public struct SessionHeart: Codable, Equatable, Sendable {
     public var fromWhoop: Bool
     /// Heart-rate recovery: bpm dropped in the minute after hard work (from the live strap).
     public var recovery: Int?
+    /// Heart rate every 10 seconds from the start (live strap), for the session graph.
+    public var trace: [Int]?
+    /// Average bpm drop in the first 45 seconds of rests between sets.
+    public var restDrop: Int?
+    /// Heart rate at the end of sets, last third minus first third (bpm).
+    public var drift: Int?
+    /// Treadmill intervals: speed and average heart rate in the second half of work rounds.
+    public var pace: PaceHeart?
 
     public init(live: HeartRate.Summary) {
         average = live.average
@@ -295,5 +303,15 @@ public enum WhoopCardio {
             if !seen.contains(name) { seen.append(name) }
         }
         return seen
+    }
+}
+
+public struct PaceHeart: Codable, Equatable, Sendable {
+    public var name: String
+    public var speed: Double
+    public var incline: Double
+    public var bpm: Int
+    public init(name: String, speed: Double, incline: Double, bpm: Int) {
+        self.name = name; self.speed = speed; self.incline = incline; self.bpm = bpm
     }
 }
