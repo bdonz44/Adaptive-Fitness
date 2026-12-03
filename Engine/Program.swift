@@ -278,3 +278,27 @@ extension Program {
         return first
     }
 }
+
+// MARK: - Why today's session (Dec 3)
+
+extension Program {
+    /// Plain reason today shows `today`, for the History screen.
+    public static func pickReason(state: ProgramState, logs: [LogStamp], now: Date, today: Slot,
+                                  name: (Slot) -> String) -> String {
+        let open = state.order.filter { !state.isDone($0) }
+        guard let first = open.first else { return "Every session this week is done: anything today is extra." }
+        if today == first { return "It's the next open session this week, in order." }
+        guard open.contains(today) else {
+            return state.isDone(today) ? "\(name(today)) is already done this week: you picked it again by hand."
+                                       : "You picked \(name(today)) by hand."
+        }
+        let lower = state.lower
+        let recentLeg = logs.filter { lower.contains($0.slot) && $0.date <= now && now.timeIntervalSince($0.date) < 48 * 3600 }
+            .max { $0.date < $1.date }
+        if lower.contains(first), !lower.contains(today), let leg = recentLeg {
+            let when = leg.date.formatted(.dateTime.weekday(.wide))
+            return "\(name(first)) is next in order, but it's a leg day and you trained legs \(when) (\(name(leg.slot))). Legs aren't trained two days in a row, so \(name(today)) goes first. \(name(first)) is still open."
+        }
+        return "\(name(first)) is next in order; \(name(today)) was picked instead (by hand or by recovery). \(name(first)) is still open."
+    }
+}

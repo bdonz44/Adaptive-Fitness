@@ -148,6 +148,10 @@ struct PlanTab: View {
         Card(title: "Week \(week.wk) sessions") {
             Text("Tap Mark to fix a session that's wrong.")
                 .font(.caption).foregroundStyle(Theme.secondary)
+            NavigationLink { SessionHistoryView() } label: {
+                Label("Session history and why today", systemImage: "list.bullet.rectangle")
+                    .font(.subheadline.weight(.semibold))
+            }
             ForEach(store.weekStatus, id: \.slot) { row in
                 HStack(spacing: 10) {
                     Image(systemName: icon(row.status))

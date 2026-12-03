@@ -426,6 +426,10 @@ struct RecentSessionsCard: View {
 
     var body: some View {
         Card(title: "Recent sessions") {
+            NavigationLink { SessionHistoryView() } label: {
+                Label("All sessions, this week and why today", systemImage: "list.bullet.rectangle")
+                    .font(.subheadline.weight(.semibold))
+            }
             if store.recentLogs.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)

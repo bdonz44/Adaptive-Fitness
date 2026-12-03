@@ -44,6 +44,13 @@ struct TodayView: View {
                     WhoopCard()
                     if look.readinessFirst { ReadinessPicker() }
                     SlotChips()
+                    if store.draft.custom == nil, !store.todayReason.contains("in order") {
+                        NavigationLink { SessionHistoryView() } label: {
+                            Label("Why this session? " + store.todayReason, systemImage: "questionmark.circle")
+                                .font(.caption).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
                     if !look.readinessFirst { ReadinessPicker() }
                     if store.adaptive.timeBox { TimeTodayPicker(session: session) }
                     AdaptiveNotes()

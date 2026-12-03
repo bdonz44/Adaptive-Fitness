@@ -2281,3 +2281,83 @@ extension AppStore {
     var heartFlags: [String] { HeartTrends.flags(heartPoints, now: Date()) }
     var heartWeeklyLoad: [(start: Date, load: Double)] { HeartTrends.weeklyLoad(heartPoints, now: Date()) }
 }
+
+// MARK: - Session history (Dec 3)
+
+struct HistoryItem: Identifiable {
+    let date: Date
+    let title: String
+    let week: Int
+    let slot: String
+    let sets: Int
+    let pounds: Double
+    let heart: SessionHeart?
+    let entries: Data
+    var id: Date { date }
+}
+
+extension AppStore {
+    /// Every finished workout, newest first.
+    func history() -> [HistoryItem] {
+        let all = (try? context.fetch(FetchDescriptor<StoredLog>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+        return all.map { log in
+            let entries = Self.decode([String: LoggedItem].self, log.entries) ?? [:]
+            let work = entries.filter { !$0.key.hasPrefix("_") && $0.value.skipped == nil }
+            return HistoryItem(date: log.date, title: log.title, week: log.week, slot: log.slot,
+                               sets: work.values.reduce(0) { $0 + $1.sets.filter(\.isDone).count },
+                               pounds: Volume.of(entries: entries), heart: SessionHeart.read(entries), entries: log.entries)
+        }
+    }
+
+    /// What was done in one workout: each exercise with its sets, in session order.
+    func historyDetail(_ item: HistoryItem) -> [(name: String, sets: [String])] {
+        guard let entries = Self.decode([String: LoggedItem].self, item.entries) else { return [] }
+        var built: Session? = nil
+        if let slot = Slot(rawValue: item.slot), slot != .R {
+            var ctx = SessionDraft(slot: slot, state: program).context(for: program)
+            ctx.week = item.week
+            ctx.gear = gear
+            built = SessionBuilder.build(slot: slot, context: ctx, catalog: catalog)
+        }
+        func line(_ e: LoggedItem, unit: ExerciseUnit?) -> [String] {
+            var out = e.sets.filter(\.isDone).map { s -> String in
+                let reps = s.reps ?? s.plannedReps
+                let u = unit == .sec ? " sec" : unit == .yd ? " yd" : ""
+                switch (s.weight, reps) {
+                case let (w?, r?) where w > 0: return "\(lb(w)) × \(r)\(u)"
+                case let (_, r?): return "\(r)\(u.isEmpty ? " reps" : u)"
+                default: return "done"
+                }
+            }
+            if out.isEmpty, let r = e.rounds { out = ["\(r) rounds"] }
+            if out.isEmpty, e.ticked { out = ["done"] }
+            if let sp = e.speed { out.append(String(format: "%.1f mph", sp) + (e.incline.map { String(format: " · %.0f%%", $0) } ?? "")) }
+            if let why = e.skipped { out = ["skipped (\(why.lowercased()))"] }
+            return out
+        }
+        var rows: [(name: String, sets: [String])] = []
+        var used = Set<String>()
+        if let w = entries[WarmUp.entryKey] { rows.append(("Warm-up", line(w, unit: .reps))); used.insert(WarmUp.entryKey) }
+        for i in built?.items ?? [] {
+            guard let e = entries[i.key] else { continue }
+            used.insert(i.key)
+            let name = e.exerciseID.flatMap { catalog.exercise($0)?.name } ?? i.name
+            let l = line(e, unit: i.unit)
+            if !l.isEmpty { rows.append((name, l)) }
+        }
+        for (key, e) in entries.sorted(by: { $0.key < $1.key }) where !used.contains(key) && !key.hasPrefix("_") {
+            let id = e.exerciseID ?? (key.hasPrefix(SessionItem.extraPrefix) ? String(key.dropFirst(SessionItem.extraPrefix.count)) : nil)
+            let ex = id.flatMap { catalog.exercise($0) }
+            let l = line(e, unit: ex?.unit)
+            if !l.isEmpty { rows.append((ex?.name ?? key, l)) }
+        }
+        return rows
+    }
+
+    /// Why today shows the session it does.
+    var todayReason: String {
+        if draft.custom != nil { return "You're doing a workout you built (it doesn't count toward the week)." }
+        if let note = dayNote { return note }
+        return Program.pickReason(state: program, logs: logs, now: Date(), today: draft.slot) { slotName($0) }
+    }
+}
