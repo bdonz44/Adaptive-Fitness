@@ -23,7 +23,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     greeting
                     if !store.gymSetupDone && store.isEmpty { SetupPromptCard() }
-                    ForEach(store.homeLayout.visible, id: \.self) { id in
+                    CardColumns(ids: store.homeLayout.visible) { id in
                         card(id, session)
                     }
                     Button { editLayout = true } label: {

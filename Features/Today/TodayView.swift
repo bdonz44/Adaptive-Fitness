@@ -85,6 +85,7 @@ struct TodayView: View {
                     finishButtons(session)
                 }
                 .padding()
+                .readableWidth()
             }
             .background(look.background)
             .scrollDismissesKeyboard(.interactively)

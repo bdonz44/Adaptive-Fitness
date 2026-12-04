@@ -100,6 +100,7 @@ struct EquipmentView: View {
                 }
             }
             .padding()
+            .readableWidth()
         }
         .background(look.background)
         .navigationTitle("Equipment")

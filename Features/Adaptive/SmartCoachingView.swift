@@ -221,6 +221,7 @@ struct SmartCoachingView: View {
                 }
             }
             .padding()
+            .readableWidth()
         }
         .background(look.background)
         .navigationTitle("Smart coaching")

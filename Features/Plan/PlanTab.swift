@@ -83,6 +83,7 @@ struct PlanTab: View {
                     startOverButton
                 }
                 .padding()
+                .readableWidth()
             }
             .background(Theme.background)
             .navigationTitle(Theme.look.uppercaseTitles ? "PLAN" : "Plan")

@@ -10,10 +10,8 @@ struct ProgressTab: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(store.progressLayout.visible, id: \.self) { id in
-                        card(id)
-                    }
+                CardColumns(ids: store.progressLayout.visible, spacing: 20) { id in
+                    card(id)
                 }
                 .padding()
             }

@@ -17,9 +17,15 @@ jobs:
 
       - name: Select newest Xcode
         run: |
+          echo "Xcodes on this runner:"; ls -d /Applications/Xcode_*.app
           xcode=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
           sudo xcode-select -s "$xcode"
           xcodebuild -version
+          # iPhone Duo: only apps built with the iOS 27 SDK (Xcode 27+) fill the inner screen.
+          major=$(xcodebuild -version | head -1 | sed -E 's/Xcode ([0-9]+).*/\1/')
+          if [ "$major" -lt 27 ]; then
+            echo "::warning::Built with Xcode $major. On iPhone Duo's inner screen the app is letterboxed until it is built with Xcode 27 (use scripts/upload-testflight.sh on the Mac)."
+          fi
 
       - name: Generate Xcode project
         run: |
