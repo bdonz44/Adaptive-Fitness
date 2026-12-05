@@ -19,6 +19,12 @@ log="$work/nightly.log"
 exec >>"$log" 2>&1
 echo "==== $(date)"
 
+# Once a day: keep the Mac's disk free by using the Crucial drive.
+if [ "$(cat "$work/storage-last" 2>/dev/null)" != "$(date +%F)" ]; then
+    date +%F > "$work/storage-last"
+    ./scripts/mac-storage.sh || true
+fi
+
 git fetch --quiet origin main || { echo "Couldn't reach GitHub."; exit 0; }
 latest=$(git rev-parse origin/main)
 last=$(cat "$work/last-nightly-commit" 2>/dev/null || true)
