@@ -34,7 +34,7 @@ struct CustomWorkoutView: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(w.name.isEmpty ? "Your workout" : w.name).font(.headline)
-                                    Text(w.items.compactMap { store.catalog.exercise($0.exerciseID)?.name }.joined(separator: ", "))
+                                    Text((w.items.compactMap { store.catalog.exercise($0.exerciseID)?.name } + (w.cardio ?? []).map(\.name)).joined(separator: ", "))
                                         .font(.caption).foregroundStyle(look.secondary).lineLimit(2)
                                 }
                                 Spacer()
@@ -80,6 +80,7 @@ struct CustomWorkoutEditor: View {
     @State var workout: CustomWorkout
     let done: (CustomWorkout, Bool) -> Void
     @State private var picking = false
+    @State private var pickingCardio = false
 
     var body: some View {
         NavigationStack {
@@ -98,14 +99,32 @@ struct CustomWorkoutEditor: View {
                     Button { picking = true } label: { Label("Add exercises", systemImage: "plus") }
                 }
                 Section {
-                    Button("Save and start") { done(workout, true) }.bold().disabled(workout.items.isEmpty)
-                    Button("Save") { done(workout, false) }.disabled(workout.items.isEmpty)
+                    ForEach(Array((workout.cardio ?? []).enumerated()), id: \.offset) { i, pick in
+                        cardioRow(i, pick)
+                    }
+                    .onDelete { offsets in
+                        var c = workout.cardio ?? []
+                        c.remove(atOffsets: offsets)
+                        workout.cardio = c.isEmpty ? nil : c
+                    }
+                    Button { pickingCardio = true } label: { Label("Add conditioning", systemImage: "heart.circle") }
+                } header: { Text("Conditioning") } footer: {
+                    Text("VO2 max intervals, burn rounds, boxing, AMRAP and EMOM, or easy Zone 2. Done after the lifts, with the round timer and heart-rate targets.")
+                }
+                Section {
+                    Button("Save and start") { done(workout, true) }.bold().disabled(workout.isEmpty)
+                    Button("Save") { done(workout, false) }.disabled(workout.isEmpty)
                 }
             }
             .environment(\.editMode, .constant(.active))
             .navigationTitle(workout.name.isEmpty ? "New workout" : workout.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .sheet(isPresented: $pickingCardio) {
+                CardioPickerSheet { o in
+                    workout.cardio = (workout.cardio ?? []) + [CustomWorkout.CardioPick(name: o.name, rounds: o.defaultRounds)]
+                }
+            }
             .sheet(isPresented: $picking) {
                 ExercisePicker(exclude: Set(workout.items.map(\.exerciseID))) { ids in
                     for id in ids {
@@ -114,6 +133,20 @@ struct CustomWorkoutEditor: View {
                 }
             }
         }
+    }
+
+    private func cardioRow(_ i: Int, _ pick: CustomWorkout.CardioPick) -> some View {
+        let o = CardioMenu.option(named: pick.name)
+        let isMinutes = o?.unit == .min
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(pick.name).font(.headline)
+            Stepper(isMinutes ? "\(pick.rounds) min" : "\(pick.rounds) rounds · about \(o?.minutes(rounds: pick.rounds) ?? pick.rounds) min",
+                    value: Binding(get: { workout.cardio?[i].rounds ?? pick.rounds },
+                                   set: { workout.cardio?[i].rounds = min(90, max(1, $0)) }),
+                    in: 1...90)
+                .font(.subheadline)
+        }
+        .padding(.vertical, 4)
     }
 
     private func row(_ i: Int, _ ex: Exercise) -> some View {
@@ -207,6 +240,45 @@ struct ExercisePicker: View {
                     Button(chosen.isEmpty ? "Add" : "Add \(chosen.count)") { picked(chosen); dismiss() }.disabled(chosen.isEmpty)
                 }
             }
+        }
+    }
+}
+
+/// Pick a conditioning piece, grouped: VO2 max, burn rounds, boxing, AMRAP/EMOM, easy cardio.
+struct CardioPickerSheet: View {
+    @Environment(AppStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let picked: (CardioMenu.Option) -> Void
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(CardioMenu.Group.allCases, id: \.self) { g in
+                    let options = CardioMenu.options(g, gear: store.gear)
+                    if !options.isEmpty {
+                        Section(g.name) {
+                            ForEach(options) { o in
+                                Button {
+                                    picked(o)
+                                    dismiss()
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        HStack {
+                                            Text(o.name).font(.headline).foregroundStyle(Theme.text)
+                                            Spacer()
+                                            Text("~\(o.minutes(rounds: o.defaultRounds)) min").font(.caption).foregroundStyle(Theme.secondary)
+                                        }
+                                        Text(o.detail).font(.caption).foregroundStyle(Theme.secondary).lineLimit(3)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Add conditioning")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }

@@ -11,6 +11,7 @@ import Testing
             for g in DesignRequest.Goal.allCases {
                 for m in [20, 45, 60] {
                     let r = WorkoutDesigner.design(DesignRequest(focus: f, goal: g, minutes: m))
+                    if f == .conditioning { #expect(!(r.workout.cardio ?? []).isEmpty); continue }
                     #expect(r.workout.items.count >= 2, "\(f) \(g) \(m): \(r.workout.items.map(\.exerciseID))")
                     #expect(r.workout.items.count <= 10)
                     #expect(Set(r.workout.items.map(\.exerciseID)).count == r.workout.items.count)

@@ -51,9 +51,13 @@ public struct DesignRequest: Codable, Equatable, Sendable {
     public var muscles: Set<Muscle>
     /// Changes the picks ("Shuffle").
     public var seed: Int
+    /// Conditioning to finish with (nil: none).
+    public var conditioning: CardioMenu.Group?
 
-    public init(focus: Focus = .fullBody, goal: Goal = .muscle, minutes: Int = 45, muscles: Set<Muscle> = [], seed: Int = 0) {
+    public init(focus: Focus = .fullBody, goal: Goal = .muscle, minutes: Int = 45, muscles: Set<Muscle> = [], seed: Int = 0,
+                conditioning: CardioMenu.Group? = nil) {
         self.focus = focus; self.goal = goal; self.minutes = minutes; self.muscles = muscles; self.seed = seed
+        self.conditioning = conditioning
     }
 
     public var targets: [Muscle] {
@@ -122,12 +126,27 @@ public enum WorkoutDesigner {
         }
         if !sore.isEmpty { notes.append("Nothing that loads your " + sore.map { $0.name.lowercased() }.sorted().joined(separator: ", ") + ".") }
 
-        let budget = Double(max(15, r.minutes) - 5)   // 5 minutes of warm-up
+        var budget = Double(max(15, r.minutes) - 5)   // 5 minutes of warm-up
+        // Conditioning first takes its share of the time (up to all of it for a conditioning-only day).
+        var cardio: [CustomWorkout.CardioPick] = []
+        if let group = r.conditioning ?? (r.focus == .conditioning ? .burn : nil) {
+            let options = CardioMenu.options(group, gear: gear)
+            if !options.isEmpty {
+                let o = options[(r.seed + group.rawValue.count) % options.count]
+                let share = r.focus == .conditioning ? budget : budget * 0.4
+                var rounds = o.defaultRounds
+                while rounds > 1 && Double(o.minutes(rounds: rounds)) > share { rounds -= 1 }
+                cardio.append(.init(name: o.name, rounds: rounds))
+                budget -= Double(o.minutes(rounds: rounds))
+                notes.append("Finishes with \(o.name): about \(o.minutes(rounds: rounds)) min.")
+            }
+        }
+        let minLifts = budget >= 8 ? 2 : 0
         var picked: [Exercise] = []
         var used = Set<String>()
         var spent = 0.0
         var round = 0
-        while spent < budget - 2 || picked.count < 2, round < 12, picked.count < 10 {
+        while spent < budget - 2 || picked.count < minLifts, budget >= 4, round < 12, picked.count < 10 {
             var addedThisRound = false
             for (ti, m) in targets.enumerated() {
                 let candidates = pool.filter { ex in
@@ -145,13 +164,13 @@ public enum WorkoutDesigner {
                 let pick = best[(r.seed + ti + round * 3) % best.count]
                 let isMain = picked.isEmpty && pick.category == "main"
                 let cost = minutesEach(r.goal, main: isMain)
-                if spent + cost > budget + 2 && picked.count >= 2 { continue }
+                if spent + cost > budget + 2 && picked.count >= minLifts { continue }
                 picked.append(pick)
                 used.insert(pick.id)
                 // A lift covering two targets counts for both (bench: chest and triceps).
                 spent += cost
                 addedThisRound = true
-                if (spent >= budget - 2 && picked.count >= 2) || picked.count >= 10 { break }
+                if (spent >= budget - 2 && picked.count >= minLifts) || picked.count >= 10 { break }
             }
             if !addedThisRound { break }
             round += 1
@@ -179,6 +198,6 @@ public enum WorkoutDesigner {
         }
         if r.goal == .burn { notes.append("Move from one to the next with short rests: keep your heart rate up.") }
         let name = "\(r.focus.short) · \(r.goal.name) · \(r.minutes) min"
-        return Result(workout: CustomWorkout(name: name, items: items), notes: notes)
+        return Result(workout: CustomWorkout(name: name, items: items, cardio: cardio.isEmpty ? nil : cardio), notes: notes)
     }
 }

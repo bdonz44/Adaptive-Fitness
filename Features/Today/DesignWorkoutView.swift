@@ -41,6 +41,12 @@ struct DesignWorkoutView: View {
                 }
                 .pickerStyle(.segmented)
             }
+            Section("Finish with") {
+                Picker("Conditioning", selection: $request.conditioning) {
+                    Text(request.focus == .conditioning ? "Burn rounds (default)" : "No conditioning").tag(CardioMenu.Group?.none)
+                    ForEach(CardioMenu.Group.allCases, id: \.self) { Text($0.name).tag(CardioMenu.Group?.some($0)) }
+                }
+            }
             Section("Time") {
                 Picker("Minutes", selection: $request.minutes) {
                     ForEach(Self.minuteChoices, id: \.self) { Text("\($0) min").tag($0) }
@@ -76,11 +82,20 @@ struct DesignWorkoutView: View {
                             }
                         }
                     }
-                    if r.workout.items.isEmpty {
+                    ForEach(Array((r.workout.cardio ?? []).enumerated()), id: \.offset) { _, c in
+                        HStack(alignment: .firstTextBaseline) {
+                            Image(systemName: "heart.circle.fill").foregroundStyle(look.accent).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(c.name).font(.subheadline.weight(.semibold))
+                                Text(cardioLine(c)).font(.caption).foregroundStyle(look.secondary)
+                            }
+                        }
+                    }
+                    if r.workout.isEmpty {
                         Text("Nothing fits those choices with your gear. Try another focus.").foregroundStyle(look.secondary)
                     }
                 }
-                if !r.workout.items.isEmpty {
+                if !r.workout.isEmpty {
                     Section {
                         Button {
                             store.startCustom(r.workout)
@@ -106,6 +121,12 @@ struct DesignWorkoutView: View {
         .onChange(of: request.goal) { _, _ in result = nil }
         .onChange(of: request.minutes) { _, _ in result = nil }
         .onChange(of: request.muscles) { _, _ in result = nil }
+        .onChange(of: request.conditioning) { _, _ in result = nil }
+    }
+
+    private func cardioLine(_ c: CustomWorkout.CardioPick) -> String {
+        guard let o = CardioMenu.option(named: c.name) else { return "" }
+        return o.unit == .min ? "\(c.rounds) min" : "\(c.rounds) rounds · about \(o.minutes(rounds: c.rounds)) min"
     }
 
     private func line(_ it: CustomWorkout.Item) -> String {

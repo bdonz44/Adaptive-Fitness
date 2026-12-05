@@ -17,10 +17,15 @@ public struct CustomWorkout: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     public var name: String
     public var items: [Item]
+    /// Conditioning after the lifts (intervals, rounds, AMRAP, easy cardio).
+    public var cardio: [CardioPick]?
 
-    public init(id: String = UUID().uuidString, name: String, items: [Item]) {
-        self.id = id; self.name = name; self.items = items
+    public init(id: String = UUID().uuidString, name: String, items: [Item], cardio: [CardioPick]? = nil) {
+        self.id = id; self.name = name; self.items = items; self.cardio = cardio
     }
+
+    /// True when there's nothing to do.
+    public var isEmpty: Bool { items.isEmpty && (cardio ?? []).isEmpty }
 
     /// Starting sets, reps and rest for an exercise added to a workout.
     public static func defaults(for ex: Exercise) -> Item {
@@ -61,7 +66,9 @@ extension SessionBuilder {
                                      sets: sets, low: min(it.low, it.high), high: max(it.low, it.high),
                                      restSeconds: max(0, it.rest), detail: ex.cue))
         }
-        let blocks = items.isEmpty ? [] : [SessionBlock(kind: .getStrong, items: items)]
+        var blocks = items.isEmpty ? [] : [SessionBlock(kind: .getStrong, items: items)]
+        let cardio = (w.cardio ?? []).enumerated().compactMap { CardioMenu.item($0.element, key: "k\($0.offset)") }
+        if !cardio.isEmpty { blocks.append(SessionBlock(kind: .engine, items: cardio)) }
         return Session(slot: .R, title: w.name.isEmpty ? "Your workout" : w.name, week: week, readiness: readiness, blocks: blocks)
     }
 }
