@@ -56,6 +56,13 @@ struct SetRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(set.ticked ? "Set \(index + 1) done" : "Mark set \(index + 1) done")
         }
+            if item.equipment == .bb, !GearProfile.isLandmine(item.exerciseID),
+               let w = store.weight(for: item, set: index, in: session), w >= GearProfile.barbellBar {
+                Text(Plates.perSide(w).isEmpty ? "Empty bar" : "\(Plates.text(w)) per side")
+                    .font(.caption).foregroundStyle(Theme.secondary)
+                    .padding(.leading, 28)
+                    .accessibilityLabel("Plates per side: \(Plates.text(w))")
+            }
             GhostLine(item: item, set: set, index: index).padding(.leading, 28)
         }
     }
