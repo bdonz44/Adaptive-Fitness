@@ -51,3 +51,36 @@ import Testing
         #expect(w.cardio == nil && w.isEmpty)
     }
 }
+
+@Suite struct AddCardioTests {
+    @Test func addedCardioJoinsTodaysExtras() {
+        var d = SessionDraft(slot: .A, week: 1)
+        d.addExtraCardio(.init(name: "Tabata 8×20:10", rounds: 8))
+        d.addExtraCardio(.init(name: "Tabata 8×20:10", rounds: 8))
+        d.addExtra("ohtri")
+        let s = SessionBuilder.build(slot: .A, context: d.context(runMinutes: 20))
+        let extras = s.blocks.first { $0.kind == .extras }
+        #expect(extras?.items.count == 2)
+        let tabata = s.item(SessionItem.extraCardioKey("Tabata 8×20:10"))
+        #expect(tabata?.isExtra == true && tabata?.intervalWork == 20)
+        #expect(Set(s.blocks.map(\.kind)).count == s.blocks.count)
+        d.removeExtraCardio("Tabata 8×20:10")
+        #expect(d.extraCardio == nil)
+    }
+
+    @Test func builtWorkoutGetsExtrasToo() {
+        var d = SessionDraft(slot: .R, week: 1)
+        d.addExtraCardio(.init(name: "Zone 2", rounds: 20))
+        var s = SessionBuilder.buildCustom(CustomWorkout(name: "x", items: [.init(exerciseID: "bench", sets: 3, low: 5, high: 5, rest: 90)]),
+                                           week: ProgramWeek(1), readiness: .normal)
+        SessionBuilder.appendExtras(&s, context: d.context(runMinutes: 20))
+        #expect(s.items.contains { $0.name == "Zone 2" })
+    }
+
+    @Test func oldDraftStillDecodes() throws {
+        let d = SessionDraft(slot: .A, week: 1)
+        let data = try JSONEncoder().encode(d)
+        let back = try JSONDecoder().decode(SessionDraft.self, from: data)
+        #expect(back.extraCardio == nil)
+    }
+}

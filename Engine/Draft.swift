@@ -21,6 +21,8 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     public var warmWeights: [String: Double]?
     /// Exercises added by hand for today ("Add exercise"), in order.
     public var extras: [String]?
+    /// Conditioning added for today (Add exercise > Conditioning).
+    public var extraCardio: [CustomWorkout.CardioPick]?
     /// The item logged most recently (Now and Focus carry on from it).
     public var lastDone: String?
     /// The program and days-a-week this draft was built for (nil: Hybrid 12, 5 days).
@@ -72,8 +74,10 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     }
 
     public func context(runMinutes: Int) -> SessionContext {
-        SessionContext(week: week, readiness: readiness, swaps: swaps,
-                       condSwap: condSwap, finSwap: finSwap, runMinutes: runMinutes, extras: extras ?? [])
+        var c = SessionContext(week: week, readiness: readiness, swaps: swaps,
+                               condSwap: condSwap, finSwap: finSwap, runMinutes: runMinutes, extras: extras ?? [])
+        c.extraCardio = extraCardio ?? []
+        return c
     }
 
     /// A draft from an earlier week is discarded.
@@ -101,6 +105,20 @@ public struct SessionDraft: Codable, Equatable, Sendable {
         guard !list.contains(exerciseID) else { return }
         list.append(exerciseID)
         extras = list
+    }
+
+    /// Adds conditioning to the end of today's session (once per kind).
+    public mutating func addExtraCardio(_ pick: CustomWorkout.CardioPick) {
+        var list = extraCardio ?? []
+        guard !list.contains(where: { $0.name == pick.name }) else { return }
+        list.append(pick)
+        extraCardio = list
+    }
+
+    public mutating func removeExtraCardio(_ name: String) {
+        extraCardio?.removeAll { $0.name == name }
+        if extraCardio?.isEmpty == true { extraCardio = nil }
+        entries[SessionItem.extraCardioKey(name)] = nil
     }
 
     /// Takes an added exercise back out, with anything logged for it.
@@ -311,6 +329,7 @@ extension SessionDraft {
         startedAt = c.lenient(Date.self, .startedAt)
         warmWeights = c.lenientMap(Double.self, .warmWeights)
         extras = c.lenient([String].self, .extras)
+        extraCardio = c.lenient([CustomWorkout.CardioPick].self, .extraCardio)
         lastDone = c.lenient(String.self, .lastDone)
         program = c.lenient(ProgramID.self, .program)
         days = c.lenient(Int.self, .days)

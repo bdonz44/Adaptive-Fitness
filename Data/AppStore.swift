@@ -330,7 +330,9 @@ final class AppStore {
 
     var session: Session {
         if let custom = draft.custom {
-            return SessionBuilder.buildCustom(custom, week: program.programWeek, readiness: draft.readiness, catalog: catalog)
+            var s = SessionBuilder.buildCustom(custom, week: program.programWeek, readiness: draft.readiness, catalog: catalog)
+            SessionBuilder.appendExtras(&s, context: draft.context(for: program), catalog: catalog)
+            return s
         }
         var context = draft.context(for: program)
         context.reEntry = reEntry
@@ -953,7 +955,17 @@ final class AppStore {
         saveDraft()
     }
 
+    func addExtraCardio(_ pick: CustomWorkout.CardioPick) {
+        draft.addExtraCardio(pick)
+        saveDraft()
+    }
+
     func removeExtra(_ item: SessionItem) {
+        if item.key.hasPrefix(SessionItem.extraCardioPrefix) {
+            draft.removeExtraCardio(String(item.key.dropFirst(SessionItem.extraCardioPrefix.count)))
+            saveDraft()
+            return
+        }
         guard let id = item.exerciseID else { return }
         if coachCue?.key == item.key { coachCue = nil }
         draft.removeExtra(id)

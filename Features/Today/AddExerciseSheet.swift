@@ -9,6 +9,8 @@ struct AddExerciseSheet: View {
     let session: Session
     @State private var search = ""
     @State private var picked: [String] = []
+    @State private var showCardio = false
+    @State private var addedCardio = false
 
     private var groups: [(title: String, exercises: [Exercise])] {
         let inSession = Set(session.items.compactMap(\.exerciseID))
@@ -32,6 +34,22 @@ struct AddExerciseSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                if search.isEmpty {
+                    Section {
+                        Button { showCardio = true } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "heart.circle.fill").font(.title2).foregroundStyle(Theme.accent)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Conditioning").font(.body.weight(.semibold)).foregroundStyle(Theme.text)
+                                    Text("VO2 intervals, burn rounds, boxing, AMRAP, EMOM, Zone 2")
+                                        .font(.caption).foregroundStyle(Theme.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.secondary)
+                            }
+                        }
+                    }
+                }
                 ForEach(groups, id: \.title) { group in
                     Section(group.title) {
                         ForEach(group.exercises, id: \.id) { e in
@@ -67,6 +85,12 @@ struct AddExerciseSheet: View {
                 }
             }
             .searchable(text: $search, prompt: "Search exercises")
+            .sheet(isPresented: $showCardio, onDismiss: { if addedCardio { dismiss() } }) {
+                CardioPickerSheet { o in
+                    store.addExtraCardio(CustomWorkout.CardioPick(name: o.name, rounds: o.defaultRounds))
+                    addedCardio = true
+                }
+            }
             .safeAreaInset(edge: .bottom) {
                 if !picked.isEmpty {
                     Button {

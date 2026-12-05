@@ -60,6 +60,9 @@ public struct SessionItem: Equatable, Sendable {
     public var isExtra: Bool { key.hasPrefix(SessionItem.extraPrefix) }
     public static let extraPrefix = "x-"
     public static func extraKey(_ exerciseID: String) -> String { extraPrefix + exerciseID }
+    /// Conditioning added from the menu: "x-cardio:Tabata 8×20:10".
+    public static let extraCardioPrefix = extraPrefix + "cardio:"
+    public static func extraCardioKey(_ name: String) -> String { extraCardioPrefix + name }
     public var isCardio: Bool { kind == .engine || kind == .finisher || kind == .run }
     /// First item of a superset pair: its tick starts a 20 sec transition, not the rest.
     public var startsPair: Bool { position == 0 }
@@ -107,6 +110,8 @@ public struct SessionContext: Equatable, Sendable {
     public var runMinutes: Int
     /// Exercises added by hand for today, in order.
     public var extras: [String]
+    /// Conditioning added by hand for today (from the conditioning menu).
+    public var extraCardio: [CustomWorkout.CardioPick] = []
     /// Coming back after missed days (set by the app from the log).
     public var reEntry: ReEntry.Plan? = nil
     /// The equipment you own (set by the app); planned exercises you can't do are swapped.
@@ -279,6 +284,13 @@ public enum SessionBuilder {
         return Session(slot: slot, title: plan.name, week: week, readiness: context.readiness, blocks: blocks)
     }
 
+    /// Adds today's hand-added exercises and conditioning to a built workout (which has no extras block).
+    public static func appendExtras(_ session: inout Session, context: SessionContext, catalog: Catalog = .bundled) {
+        guard !session.blocks.contains(where: { $0.kind == .extras }),
+              let extras = extrasBlock(context: context, week: session.week, catalog: catalog) else { return }
+        session.blocks.append(extras)
+    }
+
     /// Exercises added by hand: accessory sets, reps and rest for the phase (cleans and snatches: 3-5 reps).
     static func extrasBlock(context: SessionContext, week: ProgramWeek, catalog: Catalog) -> SessionBlock? {
         let scheme = PhaseScheme.of(week.phase)
@@ -297,7 +309,9 @@ public enum SessionBuilder {
                 sets: max(1, scheme.accSets - (week.isDeload ? 1 : 0)), low: range.low, high: range.high,
                 restSeconds: power ? Program.powerRest : scheme.accRest, detail: ex.cue)
         }
-        return extraItems.isEmpty ? nil : SessionBlock(kind: .extras, items: extraItems)
+        let cardioItems = context.extraCardio.compactMap { CardioMenu.item($0, key: SessionItem.extraCardioKey($0.name)) }
+        let all = extraItems + cardioItems
+        return all.isEmpty ? nil : SessionBlock(kind: .extras, items: all)
     }
 
     /// Without these, a planned lift becomes the first of its stand-ins you can do.
