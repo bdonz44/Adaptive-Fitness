@@ -43,6 +43,8 @@ struct FinishSummary: Identifiable {
     var lastPounds: Double? = nil
     /// Heart rate every 10 seconds (the session graph).
     var trace: [Int]? = nil
+    /// "~420 kcal" burned.
+    var caloriesText: String? = nil
 }
 
 /// One row in "Recent sessions".
@@ -1106,6 +1108,24 @@ final class AppStore {
             }
             SessionHeart.write(h, into: &savedEntries)
         }
+        // Calories burned: from live heart rate, else from the workout's length (WHOOP's replaces it once scored).
+        if let start = started {
+            let weight = weighIns.last?.pounds ?? 185
+            let years = age ?? 45
+            if var h = SessionHeart.read(savedEntries), h.calories == nil {
+                if let kcal = samples.flatMap({ Calories.fromHeart($0(), from: start, to: now, weightLb: weight, age: years) }) {
+                    h.calories = kcal; h.calorieSource = .heart
+                } else {
+                    h.calories = Calories.fromMinutes(now.timeIntervalSince(start) / 60, weightLb: weight); h.calorieSource = .time
+                }
+                SessionHeart.write(h, into: &savedEntries)
+            } else if SessionHeart.read(savedEntries) == nil {
+                let minutes = min(180, now.timeIntervalSince(start) / 60)
+                if minutes >= 5 {
+                    SessionHeart.write(SessionHeart(calories: Calories.fromMinutes(minutes, weightLb: weight), source: .time), into: &savedEntries)
+                }
+            }
+        }
         let paceNotes = adaptive.intervalPace ? progressPaces(session: s, date: now) : []
         let sessionPounds = SessionInsights.stats(session: s, entries: draft.entries).volume
             + (savedEntries[WarmUp.entryKey].map { Volume.of(entries: [WarmUp.entryKey: $0]) } ?? 0)
@@ -1161,7 +1181,8 @@ final class AppStore {
                              volume: sessionPounds, records: records, weekDone: program.doneCount, undoState: undo,
                              startedAt: started, finishedAt: now, heart: heartSummary, milestones: newMilestones,
                              paceNotes: paceNotes, recovery: SessionHeart.read(savedEntries)?.recovery,
-                             lastPounds: lastSame, trace: SessionHeart.read(savedEntries)?.trace)
+                             lastPounds: lastSame, trace: SessionHeart.read(savedEntries)?.trace,
+                             caloriesText: SessionHeart.read(savedEntries)?.caloriesText)
     }
 
     /// Skip marks a slot done with no log.
@@ -2398,5 +2419,23 @@ extension AppStore {
     func designWorkout(_ r: DesignRequest) -> WorkoutDesigner.Result {
         WorkoutDesigner.design(r, catalog: catalog, gear: gear, sore: Set(soreSpots.map(\.area)),
                                recent: muscleSets(days: 2), week: muscleSets())
+    }
+}
+
+// MARK: - Calories burned (Dec 5)
+
+extension AppStore {
+    /// Calories burned per workout (every saved workout that has a number).
+    var burnedSessions: [(date: Date, kcal: Int)] {
+        heartPoints.compactMap { p in p.heart.calories.map { (date: p.date, kcal: $0) } }
+    }
+
+    var burnedByWeek: [(start: Date, kcal: Int)] { Calories.byWeek(burnedSessions, now: Date()) }
+
+    /// This calendar week (Monday on).
+    var burnedThisWeek: Int { burnedByWeek.last?.kcal ?? 0 }
+
+    var burnedToday: Int {
+        burnedSessions.filter { Calendar.current.isDateInToday($0.date) }.reduce(0) { $0 + $1.kcal }
     }
 }

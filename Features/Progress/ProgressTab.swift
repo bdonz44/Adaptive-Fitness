@@ -61,6 +61,7 @@ extension ProgressTab {
         case "longevity": LongevityCard()
         case "sauna": SaunaCard()
         case "hearttrends": HeartTrendsCard()
+        case "burned": CaloriesBurnedCard()
         default: EmptyView()
         }
     }

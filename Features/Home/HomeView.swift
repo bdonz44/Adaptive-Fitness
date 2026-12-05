@@ -231,6 +231,10 @@ struct HomeView: View {
             out.append(Tile(id: "protein", value: "\(store.proteinToday)/\(p) g", label: "Protein eaten · tap to log",
                             icon: "fork.knife", good: store.proteinToday >= p, tap: { logFood = true }))
         }
+        if store.burnedThisWeek > 0 {
+            out.append(Tile(id: "burned", value: store.burnedThisWeek.formatted(), label: "Calories burned training this week",
+                            icon: "flame.fill"))
+        }
         if let strain = whoop.today?.strain {
             out.append(Tile(id: "strain", value: String(format: "%.1f", strain), label: "WHOOP strain today", icon: "bolt.fill"))
         }

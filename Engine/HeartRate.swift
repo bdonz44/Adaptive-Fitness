@@ -203,6 +203,8 @@ public struct SessionHeart: Codable, Equatable, Sendable {
     public var zoneSeconds: [Double]
     public var strain: Double?
     public var calories: Int?
+    /// Where `calories` came from (nil on older saves: WHOOP when `fromWhoop`).
+    public var calorieSource: Calories.Source?
     public var fromWhoop: Bool
     /// Heart-rate recovery: bpm dropped in the minute after hard work (from the live strap).
     public var recovery: Int?
@@ -228,8 +230,21 @@ public struct SessionHeart: Codable, Equatable, Sendable {
         if let m = w.maxHR { peak = m }
         if w.zoneSeconds.reduce(0, +) > 0 { zoneSeconds = w.zoneSeconds }
         strain = w.strain
-        calories = w.calories
+        if let c = w.calories { calories = c; calorieSource = .whoop }
         fromWhoop = true
+    }
+
+    /// No heart rate: only an estimate of calories burned.
+    public init(calories: Int, source: Calories.Source) {
+        zoneSeconds = [Double](repeating: 0, count: 6)
+        fromWhoop = false
+        self.calories = calories
+        calorieSource = source
+    }
+
+    /// "~420 kcal" for an estimate, "420 kcal" from WHOOP.
+    public var caloriesText: String? {
+        calories.map { (calorieSource == .whoop || (calorieSource == nil && fromWhoop) ? "" : "~") + "\($0) kcal" }
     }
 
     public init(whoop w: WhoopWorkout) {
@@ -246,7 +261,8 @@ public struct SessionHeart: Codable, Equatable, Sendable {
         var parts: [String] = []
         if let a = average { parts.append("Avg \(a)") }
         if let p = peak { parts.append("Max \(p)") }
-        parts.append("Zone 4-5 \(Int(hardMinutes.rounded())) min")
+        if zoneSeconds.reduce(0, +) > 0 { parts.append("Zone 4-5 \(Int(hardMinutes.rounded())) min") }
+        if let c = caloriesText { parts.append(c) }
         if let s = strain { parts.append(String(format: "Strain %.1f", s)) }
         if let r = recovery { parts.append("Recovery −\(r) bpm") }
         return parts.joined(separator: " · ")

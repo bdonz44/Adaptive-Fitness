@@ -106,7 +106,7 @@ import Testing
         h.apply(w)
         #expect(h.fromWhoop && h.strain == 12.4 && h.peak == 171 && h.calories == 600)
         #expect(h.hardMinutes == 25)
-        #expect(h.line == "Avg 128 · Max 171 · Zone 4-5 25 min · Strain 12.4")
+        #expect(h.line == "Avg 128 · Max 171 · Zone 4-5 25 min · 600 kcal · Strain 12.4")
     }
 
     @Test func hardMinutesAddUpByWeek() {

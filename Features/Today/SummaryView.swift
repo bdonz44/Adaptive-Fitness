@@ -190,6 +190,7 @@ struct SummaryView: View {
             }
             parts.append(lifted)
         }
+        if let c = summary.caloriesText { parts.append(c + " burned") }
         return parts.joined(separator: " · ")
     }
 

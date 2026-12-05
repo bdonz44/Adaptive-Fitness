@@ -22,6 +22,7 @@ struct WeeklyReviewView: View {
                         tile("\(r.cardioMinutes) / \(Program.cardioGoalMinutes)", "Cardio minutes",
                              good: r.cardioMinutes >= Program.cardioGoalMinutes)
                         tile("\(Int(r.hardMinutes.rounded()))", "Zone 4-5 minutes", good: r.hardMinutes >= 30)
+                        if r.caloriesBurned > 0 { tile(r.caloriesBurned.formatted(), "Calories burned training") }
                         tile(r.strain.map { String(format: "%.1f", $0) } ?? "--", "WHOOP strain (sessions)", good: nil)
                     }
 

@@ -17,6 +17,8 @@ public struct WeeklyReview: Equatable, Sendable {
     public var sessionsPlanned: Int
     /// Workouts outside the plan this week (built, designed or the easy run). Listed in `sessions` too.
     public var extras: Int = 0
+    /// Calories burned in this week's workouts (WHOOP's where scored, else estimates).
+    public var caloriesBurned: Int { sessions.compactMap { $0.heart?.calories }.reduce(0, +) }
     /// Plan sessions done (sessions minus extras).
     public var planDone: Int { sessions.count - extras }
     public var cardioMinutes: Int
