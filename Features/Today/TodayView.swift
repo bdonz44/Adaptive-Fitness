@@ -62,6 +62,7 @@ struct TodayView: View {
                             .background(Theme.accent.opacity(0.2), in: RoundedRectangle(cornerRadius: look.radius))
                     }
                     SmartWarmUpCard(session: session)
+                    if store.workoutIsStale { StaleWorkoutCard() }
                     if store.draft.startedAt == nil { WorkoutClock() }
                     NowCard(session: session, openFocus: { showFocus = true })
                     if !timer.isActive { CoachCueCard() }
@@ -205,11 +206,16 @@ struct TodayView: View {
                         }
                 }
                 Spacer()
-                if store.draft.hasWork {
+                if store.draft.hasAnyInput || store.draft.startedAt != nil {
                     Button("Restart") { confirmRestart = true }
-                        .confirmationDialog("Clear everything logged in this session?",
-                                            isPresented: $confirmRestart, titleVisibility: .visible) {
-                            Button("Clear it", role: .destructive) {
+                        .confirmationDialog("Restart this workout?", isPresented: $confirmRestart, titleVisibility: .visible) {
+                            if store.draft.startedAt != nil {
+                                Button("Restart the clock (keep logged sets)") {
+                                    timer.done()
+                                    store.restartClock()
+                                }
+                            }
+                            Button("Start over (clear everything)", role: .destructive) {
                                 timer.done()
                                 store.restartSession()
                             }

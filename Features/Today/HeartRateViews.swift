@@ -262,6 +262,10 @@ struct WorkoutClock: View {
                 .background(compact ? Color.clear : look.card, in: RoundedRectangle(cornerRadius: max(look.radius - 6, 2)))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Workout time \(Self.elapsed(from: start, to: context.date))")
+                .contextMenu {
+                    Button { store.restartClock() } label: { Label("Restart the clock", systemImage: "arrow.counterclockwise") }
+                    Button(role: .destructive) { store.restartSession() } label: { Label("Start over (clear everything)", systemImage: "trash") }
+                }
             }
         } else if !compact {
             Button { store.startWorkout() } label: {
@@ -335,6 +339,55 @@ struct WorkoutStatusBar: View {
                 .frame(maxWidth: .infinity)
                 .background(look.background.opacity(0.96))
                 .overlay(alignment: .bottom) { Rectangle().fill(look.line).frame(height: 1) }
+            }
+        }
+    }
+}
+
+/// Today: a workout clock left running from hours ago (often yesterday). One tap to fix it.
+struct StaleWorkoutCard: View {
+    @Environment(AppStore.self) private var store
+    @Environment(RestTimer.self) private var timer
+    @State private var confirmClear = false
+
+    var body: some View {
+        let look = Theme.look
+        if let start = store.draft.startedAt {
+            let when = Calendar.current.isDateInToday(start)
+                ? "at " + start.formatted(date: .omitted, time: .shortened)
+                : start.formatted(.dateTime.weekday(.wide).hour().minute())
+            VStack(alignment: .leading, spacing: 10) {
+                Label("This workout has been running since \(when).", systemImage: "clock.badge.exclamationmark")
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(store.draft.hasWork
+                     ? "Keep the sets you logged and restart the clock, or clear it all and start fresh."
+                     : "Nothing's logged yet. Restart it to start the clock from now.")
+                    .font(.subheadline).foregroundStyle(look.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button {
+                        timer.done()
+                        store.restartClock()
+                    } label: {
+                        Text(store.draft.hasWork ? "Restart the clock" : "Restart now").font(.headline)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent).tint(look.accent)
+                    if store.draft.hasWork {
+                        Button("Start over", role: .destructive) { confirmClear = true }
+                            .buttonStyle(.bordered)
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .lookCard()
+            .confirmationDialog("Clear everything logged in this workout?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear it and start over", role: .destructive) {
+                    timer.done()
+                    store.restartSession()
+                }
             }
         }
     }

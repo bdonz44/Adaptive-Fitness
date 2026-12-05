@@ -1037,9 +1037,26 @@ final class AppStore {
 
     /// Clears today's logging but keeps the slot and readiness.
     func restartSession() {
+        let custom = draft.custom
         draft = SessionDraft(slot: draft.slot, state: program, readiness: draft.readiness)
+        draft.custom = custom
         saveDraft()
         RestTimer.shared.endWorkout()
+    }
+
+    /// The workout clock starts again from now; logged sets stay.
+    func restartClock(at date: Date = Date()) {
+        draft.startedAt = date
+        draft.restStarts = nil
+        draft.workEnds = nil
+        saveDraft()
+        RestTimer.shared.showWorkout()
+    }
+
+    /// The clock was started more than 6 hours ago (left running from another day).
+    var workoutIsStale: Bool {
+        guard let start = draft.startedAt else { return false }
+        return Date().timeIntervalSince(start) > 6 * 3600
     }
 
     // MARK: Finishing
