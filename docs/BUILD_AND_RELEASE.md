@@ -82,3 +82,18 @@ On github.com: your picture (top right) **> Settings > Billing and licensing**:
 - No failed payment waiting; remove a saved card if you don't want one there.
 
 The old GitHub robots still exist but only run if you start them by hand from the Actions tab.
+
+---
+
+## Nightly iPhone Duo builds from the Mac
+
+GitHub's build machines don't have Xcode 27 yet, so their TestFlight builds are letterboxed on the
+iPhone Duo's inner screen. The Mac can build the full-screen version every night by itself:
+
+```bash
+./scripts/install-nightly-build.sh
+```
+
+Every night at 3:13 am (or when the Mac next wakes), if GitHub has anything new, the Mac builds and
+uploads it, then shows a notification. Keep the Crucial drive plugged in. Log: `Hybrid12Build/nightly.log`
+on the drive. Turn it off with `./scripts/install-nightly-build.sh --remove`.
