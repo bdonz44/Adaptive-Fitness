@@ -52,12 +52,19 @@ command -v xcodegen >/dev/null || fail "xcodegen is missing. Run: brew install x
 xcrun simctl shutdown all >/dev/null 2>&1 || true
 
 # 3. Engine tests first: never upload a build whose rules fail.
-say "Running the engine tests"
-if ! swift test --scratch-path "$work/engine-tests" > "$work/engine-tests.log" 2>&1; then
-    grep -E "error:|✘" "$work/engine-tests.log" | head -20 || true
-    fail "engine tests failed (nothing was uploaded). Full log: $work/engine-tests.log"
+# GitHub runs the engine tests on every push, so the Mac skips them unless asked:
+#     RUN_TESTS=1 ./scripts/upload-testflight.sh
+if [ "${RUN_TESTS:-0}" = 1 ]; then
+    say "Running the engine tests"
+    tests="$HOME/Library/Caches/Hybrid12Tests"
+    if ! swift test --scratch-path "$tests" > "$tests.log" 2>&1; then
+        grep -E "error:|✘" "$tests.log" | head -20 || true
+        rm -rf "$tests"
+        fail "engine tests failed (nothing was uploaded). Full log: $tests.log"
+    fi
+    tail -1 "$tests.log"
+    rm -rf "$tests"
 fi
-tail -1 "$work/engine-tests.log"
 
 # 4. Make the Xcode project and archive the app.
 say "Generating the Xcode project"
