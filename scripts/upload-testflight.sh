@@ -31,7 +31,19 @@ if [ -z "$drive" ] || [ ! -d "$drive" ]; then
     fail "couldn't find the Crucial drive. Plug it in, or run: HYBRID12_DRIVE=\"/Volumes/<its name>\" $0"
 fi
 work="$drive/Hybrid12Build"
-mkdir -p "$work"
+mkdir -p "$work" 2>/dev/null
+temporary=0
+# A background job may not be allowed to write to the drive (macOS privacy): then build on the
+# Mac's own disk and delete everything afterwards so it doesn't use up space.
+if ! touch "$work/.write-test" 2>/dev/null; then
+    work="$HOME/Library/Caches/Hybrid12Build"
+    mkdir -p "$work"
+    temporary=1
+    say "Can't write to the Crucial drive from here; building on the Mac and cleaning up after"
+fi
+rm -f "$work/.write-test"
+# Even if the build stops, the big build files on the Mac's own disk are removed.
+trap '[ "$temporary" = 1 ] && rm -rf "$work/DerivedData" "$work/engine-tests" "$work"/*.xcarchive "$work"/export-*' EXIT
 say "Using $work for build files"
 
 command -v xcodegen >/dev/null || fail "xcodegen is missing. Run: brew install xcodegen"
@@ -82,4 +94,5 @@ xcodebuild -exportArchive \
 ls -dt "$work"/Hybrid12-*.xcarchive 2>/dev/null | tail -n +4 | while read -r old; do rm -rf "$old"; done
 rm -rf "$work"/export-*
 
+if [ "$temporary" = 1 ]; then rm -rf "$work"; fi
 say "Done. The build shows up in TestFlight on your iPhone in about 10-30 minutes."

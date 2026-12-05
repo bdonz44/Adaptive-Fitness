@@ -19,9 +19,14 @@ if [ -z "$drive" ]; then echo "Crucial drive not plugged in; nothing moved."; ex
 if pgrep -f upload-testflight.sh >/dev/null; then echo "A build is running; storage check skipped."; exit 0; fi
 
 offload="$drive/Mac Offload"
-mkdir -p "$offload"
+mkdir -p "$offload" 2>/dev/null
 report="$drive/Hybrid12Build/storage-report.txt"
-mkdir -p "$(dirname "$report")"
+if ! touch "$report" 2>/dev/null; then
+    # No permission to write to the drive from the background: clear caches only, move nothing.
+    report="$HOME/Library/Application Support/Hybrid12Build/storage-report.txt"
+    mkdir -p "$(dirname "$report")"
+    offload=""
+fi
 free_kb() { df -k / | awk 'NR==2 {print $4}'; }
 gb() { awk -v k="$1" 'BEGIN { printf "%.1f GB", k / 1048576 }'; }
 before=$(free_kb)
@@ -35,6 +40,7 @@ remove() {   # caches only: they rebuild themselves
 }
 move() {     # your things: moved to the Crucial drive, never deleted
     local src="$1" dest="$2"
+    [ -n "$offload" ] || return 0
     mkdir -p "$dest"
     local name; name=$(basename "$src")
     [ -e "$dest/$name" ] && name="$(date +%H%M%S)-$name"

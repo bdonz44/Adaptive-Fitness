@@ -14,7 +14,13 @@ for v in /Volumes/*; do
 done
 if [ -z "$drive" ]; then echo "$(date): Crucial drive not plugged in; skipped."; exit 0; fi
 work="$drive/Hybrid12Build"
-mkdir -p "$work"
+mkdir -p "$work" 2>/dev/null
+# Without permission to write to the drive (macOS privacy), keep the log and notes on the Mac.
+if ! touch "$work/.write-test" 2>/dev/null; then
+    work="$HOME/Library/Application Support/Hybrid12Build"
+    mkdir -p "$work"
+fi
+rm -f "$work/.write-test"
 log="$work/nightly.log"
 exec >>"$log" 2>&1
 echo "==== $(date)"
