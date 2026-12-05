@@ -24,7 +24,9 @@ import Testing
                                    weighIns: [WeighIn(date: ago(10), pounds: 200), WeighIn(date: ago(2), pounds: 198.5)],
                                    waist: [WaistEntry(date: ago(2), inches: 36)],
                                    state: ProgramState(week: 3, doneSlots: ["B"]), calendar: cal)
-        #expect(r.sessions.map(\.title) == ["Conditioning", "Heavy Upper"])
+        // Extras (the easy run) are listed too, but only plan sessions count toward the week.
+        #expect(r.sessions.map(\.title) == ["Easy Run", "Conditioning", "Heavy Upper"])
+        #expect(r.extras == 1 && r.planDone == 2)
         #expect(r.cardioMinutes == 65)
         #expect(r.hardMinutes == 40)
         #expect(r.strain == 24)
