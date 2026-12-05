@@ -94,6 +94,7 @@ iPhone Duo's inner screen. The Mac can build the full-screen version every night
 ./scripts/install-nightly-build.sh
 ```
 
-Every night at 3:13 am (or when the Mac next wakes), if GitHub has anything new, the Mac builds and
-uploads it, then shows a notification. Keep the Crucial drive plugged in. Log: `Hybrid12Build/nightly.log`
+Every 30 minutes while the Mac is awake, if GitHub has anything new, the Mac builds and uploads it,
+then shows a notification. GitHub no longer uploads to TestFlight by itself (run the TestFlight
+workflow by hand from the Actions tab only as a backup). Keep the Crucial drive plugged in. Log: `Hybrid12Build/nightly.log`
 on the drive. Turn it off with `./scripts/install-nightly-build.sh --remove`.

@@ -12,12 +12,10 @@
 
 name: TestFlight
 
-# Automatic again (Nov 27): the repo is public, so GitHub's Mac runners are free.
-# Xcode Cloud and scripts/upload-testflight.sh remain as backups.
+# Manual only (Dec 5): GitHub's runners have no Xcode 27 yet, so their builds are letterboxed on the
+# iPhone Duo's inner screen. TestFlight builds come from the Mac (scripts/nightly-duo-build.sh, every
+# 30 min when something's new). Run this by hand from the Actions tab only as a backup.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
 concurrency:
