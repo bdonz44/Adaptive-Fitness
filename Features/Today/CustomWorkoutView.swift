@@ -15,13 +15,18 @@ struct CustomWorkoutView: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink {
+                        DesignWorkoutView(onStart: { dismiss(); onStart() })
+                    } label: {
+                        Label("Design one for me", systemImage: "wand.and.stars").font(.headline)
+                    }
                     Button {
                         editing = CustomWorkout(name: "", items: [])
                     } label: {
-                        Label("New workout", systemImage: "plus.circle.fill").font(.headline)
+                        Label("Build my own", systemImage: "plus.circle.fill").font(.headline)
                     }
                 } footer: {
-                    Text("Pick the exercises, sets, reps and rest. It's logged and progressed like any session, as an extra: it never counts as one of the program's days.")
+                    Text("Tell the app what you'd like to do and it designs the workout, or pick every exercise yourself. Either way it counts for all your stats: muscles, pounds, PRs, heart rate and history. It just doesn't use up one of the program's days.")
                 }
                 if !store.customWorkouts.isEmpty {
                     Section("My workouts") {

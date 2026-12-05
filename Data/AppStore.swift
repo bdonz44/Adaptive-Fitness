@@ -375,7 +375,7 @@ final class AppStore {
     /// Coming back after missed days (adaptive 4), from the logged sessions. The optional run doesn't count.
     var reEntry: ReEntry.Plan? {
         guard adaptive.reEntry else { return nil }
-        return ReEntry.plan(logDates: logs.filter { $0.slot != .R }.map(\.date), now: Date())
+        return ReEntry.plan(logDates: logs.map(\.date), now: Date())
     }
 
     /// First open after a 14+ day break: the week starts over at Day 1 (once per break).
@@ -494,10 +494,10 @@ final class AppStore {
                             sessionsPerWeek: program.order.count)
     }
 
-    var sessionsLoggedTotal: Int { weekLogs.filter { $0.slot != Slot.R.rawValue }.count }
+    var sessionsLoggedTotal: Int { weekLogs.count }
 
     /// A session (not the optional run) was finished today.
-    var loggedToday: Bool { logs.contains { $0.slot != .R && Calendar.current.isDateInToday($0.date) } }
+    var loggedToday: Bool { logs.contains { Calendar.current.isDateInToday($0.date) } }
 
     var hardMinutesThisWeek: Double {
         heartLogs.filter { $0.week == program.week }.reduce(0) { $0 + $1.heart.hardMinutes }
@@ -534,11 +534,11 @@ final class AppStore {
     // MARK: Sets per muscle
 
     /// Hard sets per muscle in the last 7 days, including today's session so far.
-    func muscleSets(now: Date = Date()) -> [Muscle: Double] {
-        let cutoff = now.addingTimeInterval(-7 * 86400)
+    func muscleSets(now: Date = Date(), days: Double = 7) -> [Muscle: Double] {
+        let cutoff = now.addingTimeInterval(-days * 86400)
         let stored = (try? context.fetch(FetchDescriptor<StoredLog>(predicate: #Predicate { $0.date >= cutoff }))) ?? []
         var done: [(exerciseID: String, sets: Int)] = []
-        for log in stored where log.slot != Slot.R.rawValue {
+        for log in stored {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries), let slot = Slot(rawValue: log.slot) else { continue }
             let needsRebuild = entries.contains { !$0.key.hasPrefix("_") && $0.value.exerciseID == nil }
             var rebuilt: Session? = nil
@@ -1003,7 +1003,7 @@ final class AppStore {
         var checked = Set(UserDefaults.standard.stringArray(forKey: checkedKey) ?? [])
         let all = (try? context.fetch(FetchDescriptor<StoredLog>())) ?? []
         let missing = all.filter { log in
-            log.slot != Slot.R.rawValue && log.date > now.addingTimeInterval(-120 * 86400)
+            log.date > now.addingTimeInterval(-120 * 86400)
                 && Self.heart(in: log) == nil && !checked.contains(String(Int(log.date.timeIntervalSince1970)))
         }
         guard let first = missing.map(\.date).min(), let last = missing.map(\.date).max(),
@@ -1425,7 +1425,7 @@ extension AppStore {
         let from = today.addingTimeInterval(-7 * 86400)
         let stored = (try? context.fetch(FetchDescriptor<StoredLog>(predicate: #Predicate { $0.date >= from && $0.date < today }))) ?? []
         var done: [(exerciseID: String, sets: Int)] = []
-        for log in stored where log.slot != Slot.R.rawValue {
+        for log in stored {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries), let slot = Slot(rawValue: log.slot) else { continue }
             var rebuilt: Session? = nil
             if entries.contains(where: { !$0.key.hasPrefix("_") && $0.value.exerciseID == nil }) {
@@ -2356,8 +2356,18 @@ extension AppStore {
 
     /// Why today shows the session it does.
     var todayReason: String {
-        if draft.custom != nil { return "You're doing a workout you built (it doesn't count toward the week)." }
+        if draft.custom != nil { return "You're doing an extra workout: it counts for all your stats but doesn't use up one of the program's days." }
         if let note = dayNote { return note }
         return Program.pickReason(state: program, logs: logs, now: Date(), today: draft.slot) { slotName($0) }
+    }
+}
+
+// MARK: - Workout designer (Dec 5)
+
+extension AppStore {
+    /// A workout designed from what you'd like to do, your gear, sore spots and this week's training.
+    func designWorkout(_ r: DesignRequest) -> WorkoutDesigner.Result {
+        WorkoutDesigner.design(r, catalog: catalog, gear: gear, sore: Set(soreSpots.map(\.area)),
+                               recent: muscleSets(days: 2), week: muscleSets())
     }
 }

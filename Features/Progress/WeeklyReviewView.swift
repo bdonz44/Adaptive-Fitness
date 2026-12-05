@@ -17,8 +17,8 @@ struct WeeklyReviewView: View {
                     Text(r.verdict).font(look.title(30)).fixedSize(horizontal: false, vertical: true)
 
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                        tile("\(r.sessions.count) / \(r.sessionsPlanned)", "Sessions",
-                             good: r.sessions.count >= r.sessionsPlanned)
+                        tile("\(r.planDone) / \(r.sessionsPlanned)", r.extras > 0 ? "Plan sessions (+\(r.extras) extra)" : "Sessions",
+                             good: r.planDone >= r.sessionsPlanned)
                         tile("\(r.cardioMinutes) / \(Program.cardioGoalMinutes)", "Cardio minutes",
                              good: r.cardioMinutes >= Program.cardioGoalMinutes)
                         tile("\(Int(r.hardMinutes.rounded()))", "Zone 4-5 minutes", good: r.hardMinutes >= 30)

@@ -15,6 +15,10 @@ public struct WeeklyReview: Equatable, Sendable {
     public var end: Date
     public var sessions: [Session]
     public var sessionsPlanned: Int
+    /// Workouts outside the plan this week (built, designed or the easy run). Listed in `sessions` too.
+    public var extras: Int = 0
+    /// Plan sessions done (sessions minus extras).
+    public var planDone: Int { sessions.count - extras }
     public var cardioMinutes: Int
     public var hardMinutes: Double
     public var strain: Double?
@@ -103,8 +107,8 @@ public struct WeeklyReview: Equatable, Sendable {
 
         return WeeklyReview(
             start: start, end: now,
-            sessions: counted.map { Session(date: $0.date, title: $0.title, heart: $0.heart) },
-            sessionsPlanned: planned,
+            sessions: inWeek.map { Session(date: $0.date, title: $0.title, heart: $0.heart) },
+            sessionsPlanned: planned, extras: inWeek.count - counted.count,
             cardioMinutes: inWeek.reduce(0) { $0 + $1.cardioMinutes },
             hardMinutes: hearts.reduce(0) { $0 + $1.hardMinutes },
             strain: strains.isEmpty ? nil : strains.reduce(0, +),

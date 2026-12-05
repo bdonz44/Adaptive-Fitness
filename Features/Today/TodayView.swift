@@ -32,7 +32,7 @@ struct TodayView: View {
                     if let plan = session.reEntry { ReEntryBanner(plan: plan) }
                     if store.draft.custom != nil {
                         HStack {
-                            Label("Your own workout: an extra, it doesn't count toward the week", systemImage: "square.and.pencil")
+                            Label("Extra workout: counts for all your stats, doesn't use up a program day", systemImage: "square.and.pencil")
                                 .font(.subheadline.weight(.semibold))
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer()

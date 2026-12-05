@@ -66,7 +66,7 @@ struct HomeView: View {
         case "quick": quickActions
         case "build":
             Button { buildOwn = true } label: {
-                Label("Build your own workout", systemImage: "square.and.pencil")
+                Label("Design or build a workout", systemImage: "wand.and.stars")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
             }
@@ -274,7 +274,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private var coachLine: some View {
-        let since = HomeInsights.daysSince(store.logs.filter { $0.slot != .R }.map(\.date), now: Date())
+        let since = HomeInsights.daysSince(store.logs.map(\.date), now: Date())
         VStack(spacing: 8) {
             if let since, since >= 2, !store.loggedToday {
                 CoachCallout(text: "\(since) days since you trained. Today. No negotiating.")
