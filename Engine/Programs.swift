@@ -4,7 +4,8 @@ import Foundation
 /// the others are built from `ProgramLibrary` day plans.
 public enum ProgramID: String, Codable, CaseIterable, Sendable {
     case hybrid12, engineStrength, define45, strengthBoxing, screenReady, agentCircuits, vo2Max, ripped,
-         squatFocus, benchFocus, deadliftFocus, olympic
+         squatFocus, benchFocus, deadliftFocus, olympic,
+         hyroxPrep, kettlebellStrong, pureSize, busyThirty, builtToLast
 
     public var name: String {
         switch self {
@@ -20,6 +21,11 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case .benchFocus: return "Bench Builder"
         case .deadliftFocus: return "Deadlift Builder"
         case .olympic: return "Olympic Lifts"
+        case .hyroxPrep: return "HYROX Prep"
+        case .kettlebellStrong: return "Kettlebell Strong"
+        case .pureSize: return "Pure Size"
+        case .busyThirty: return "30-Minute Strong"
+        case .builtToLast: return "Built to Last"
         }
     }
 
@@ -49,6 +55,16 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
             return "Raise your deadlift: a heavy pull and a deficit pull every week, plus the squats, hinges and back work that build it."
         case .olympic:
             return "Learn and build the cleans and snatches: technique from the hang first, then full power lifts, on a front squat and pulling base."
+        case .hyroxPrep:
+            return "Race-ready for HYROX: run repeats at race pace, station circuits with garage stand-ins, running on tired legs, and strength for the sleds."
+        case .kettlebellStrong:
+            return "Kettlebells and a pull-up bar: swings, snatches, cleans, presses, goblet squats and get-ups. Strength and conditioning in one."
+        case .pureSize:
+            return "Build muscle: upper/lower splits, 12-20 hard sets per muscle a week in the 8-12 range, main lifts kept heavy."
+        case .busyThirty:
+            return "About 30 minutes a session: one heavy lift, one superset, a short finisher. For busy weeks."
+        case .builtToLast:
+            return "Strength for life: heavy basics, jumps, balance and grip, Zone 2 and a weekly 4×4. Built for the long run."
         }
     }
 
@@ -68,6 +84,11 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case .ripped: return ["Lean Out", "Carve", "Ripped"][phase.rawValue]
         case .squatFocus, .benchFocus, .deadliftFocus: return ["Volume", "Strength", "Peak"][phase.rawValue]
         case .olympic: return ["Technique", "Power", "Peak"][phase.rawValue]
+        case .hyroxPrep: return ["Base", "Build", "Race Ready"][phase.rawValue]
+        case .kettlebellStrong: return ["Groove", "Strength", "Iron"][phase.rawValue]
+        case .pureSize: return ["Accumulate", "Intensify", "Pump"][phase.rawValue]
+        case .busyThirty: return ["Base", "Build", "Sharp"][phase.rawValue]
+        case .builtToLast: return ["Foundation", "Strength", "Resilience"][phase.rawValue]
         }
     }
 
@@ -104,6 +125,21 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case (.olympic, .foundation): return "Hang snatches and cleans, triples. Positions and speed before weight."
         case (.olympic, .build): return "Doubles; full power cleans and snatches come in. Front squat triples."
         case (.olympic, .define): return "Heavy singles and doubles on the full lifts. Test them in week 12."
+        case (.hyroxPrep, .foundation): return "4 × 5-minute runs, 3 station rounds, strength 4 × 5."
+        case (.hyroxPrep, .build): return "5 run repeats, 4 station rounds, compromised running gets longer."
+        case (.hyroxPrep, .define): return "Race pace: 6 run repeats, 5 station rounds, 8 compromised blocks."
+        case (.kettlebellStrong, .foundation): return "Swings, cleans and presses for 5s; learn the snatch."
+        case (.kettlebellStrong, .build): return "Heavier bells, longer snatch blocks and circuits."
+        case (.kettlebellStrong, .define): return "Heaviest bells, 40-round snatch intervals, fast circuits."
+        case (.pureSize, .foundation): return "Lots of sets of 8-12 on 75 sec rest. Eat a little above maintenance."
+        case (.pureSize, .build): return "Heavier 5-8s on the main lifts, more sets on everything else."
+        case (.pureSize, .define): return "Pump phase: 12-15s on short rest, main lifts held heavy."
+        case (.busyThirty, .foundation): return "One lift for 3 × 5, one superset, a 6-minute finisher."
+        case (.busyThirty, .build): return "Heavier 3-5s, shorter rest, longer finishers."
+        case (.busyThirty, .define): return "Heavy triples, fastest pace. Still about 30 minutes."
+        case (.builtToLast, .foundation): return "Strength 3 × 6-8, jumps, balance, grip, Zone 2, one 4×4."
+        case (.builtToLast, .build): return "Heavier 5s, longer Zone 2, more 4×4 rounds."
+        case (.builtToLast, .define): return "Strong 3-5s, 5 rounds of 4×4, long Zone 2. Retest the longevity tests."
         }
     }
 
@@ -133,6 +169,17 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
             return "A heavy pull and a deficit pull each week (more is hard to recover from), plus squats, RDLs and hip thrusts for the legs and hips, and rows for the back. Reset every rep: no touch-and-go on heavy sets. Stop a set when the back rounds. Weeks 4 and 8 back off; test a heavy single in week 12."
         case .olympic:
             return "Olympic lifts reward speed and position over weight. Learn from the hang (above the knee) before lifting from the floor, and stop a set when the bar slows or drifts forward. Bumper plates and a platform if you have them; learn to dump a snatch forward or back. Front squats and pulls build the strength to catch heavier. Filming a set from the side is the best coach you have at home. Weeks 4 and 8 back off."
+        case .hyroxPrep:
+            return "HYROX is 8 × 1 km runs, each followed by a station (ski, sled push and pull, burpee broad jumps, row, farmer carry, sandbag lunges, wall balls). The two things that decide it: running economy and running on tired legs. So: run repeats at race pace, a station circuit with garage stand-ins (thrusters for wall balls, rope waves or the rower for the ski, holds for carries), and compromised running (station, then run). Strength twice a week keeps you strong for the sleds. Set the race in Plan > Event and the last weeks taper."
+        case .kettlebellStrong:
+            return "Kettlebells only (plus the pull-up bar): swings and snatches for power and conditioning, cleans, presses and goblet squats for strength, get-ups for the shoulders. Ballistics are crisp, not grinding: stop a set when the bell slows or the back rounds. Move up a bell when the top of the rep range feels easy."
+        case .pureSize:
+            return "Classic muscle building: each muscle trained twice a week, 12-20 hard sets, mostly 8-12 reps taken within 1-2 reps of failure, controlled lowering. Main lifts stay heavy so strength rises with size. Eat 200-300 calories above maintenance and about 1 g of protein per lb of bodyweight. Weeks 4 and 8 back off."
+        case .busyThirty:
+            return "For busy weeks: about 30 minutes, every time. One heavy lift, one superset, a short finisher. Fewer sets taken seriously build nearly as much strength as long sessions. Warm up on the first lift's ramp-up sets and keep rests honest."
+        case .builtToLast:
+            return "Training to stay strong and capable into your 60s and beyond: heavy basics (squat, deadlift, press, pull), jumps for power (the first thing lost with age), balance and grip work (two of the best predictors of long life), plenty of Zone 2 and one 4×4 a week for VO2 max. Take the longevity tests on Progress at the start and every few months."
+
         }
     }
 }
