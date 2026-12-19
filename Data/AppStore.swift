@@ -974,14 +974,14 @@ final class AppStore {
         saveDraft()
     }
 
-    func setWarmWeight(_ weight: Double?, step index: Int) {
+    func setWarmWeight(_ weight: Double?, step index: Int, item key: String = "main") {
         guard weight?.isUsableAmount ?? true else { return }
-        draft.setWarmWeight(weight, step: index)
+        draft.setWarmWeight(weight, step: index, item: key)
         saveDraft()
     }
 
-    func toggleWarmTick(_ index: Int) {
-        draft.toggleWarmTick(index)
+    func toggleWarmTick(_ index: Int, item key: String = "main") {
+        draft.toggleWarmTick(index, item: key)
         saveDraft()
     }
 
@@ -1083,7 +1083,7 @@ final class AppStore {
         let s = session
         var savedEntries = draft.entries
         // Ticked warm-up sets go with the session so their pounds count (never as work sets).
-        if let warm = warmUpLogged { savedEntries[WarmUp.entryKey] = warm }
+        for (k, warm) in warmUpLogged { savedEntries[k] = warm }
         for item in s.items { if let id = item.exerciseID, savedEntries[item.key] != nil { savedEntries[item.key]?.exerciseID = id } }
         SessionHeart.write(heartSummary.map(SessionHeart.init(live:)), into: &savedEntries)
         // Heart-rate recovery after the interval rounds (needs the live strap).
@@ -1128,7 +1128,7 @@ final class AppStore {
         }
         let paceNotes = adaptive.intervalPace ? progressPaces(session: s, date: now) : []
         let sessionPounds = SessionInsights.stats(session: s, entries: draft.entries).volume
-            + (savedEntries[WarmUp.entryKey].map { Volume.of(entries: [WarmUp.entryKey: $0]) } ?? 0)
+            + Volume.of(entries: savedEntries.filter { WarmUp.isEntryKey($0.key) })
         let lastSame = lastPounds(title: s.title, before: now)
         sessionVolumes.append((date: now, pounds: sessionPounds, title: s.title))
         cacheVolume(sessionPounds, for: now)
@@ -1823,7 +1823,7 @@ extension AppStore {
     /// Today's session so far, and the last time you did it.
     var poundsNow: (now: Double, last: Double?) {
         let s = session
-        let warm = warmUpLogged.map { Volume.of(entries: [WarmUp.entryKey: $0]) } ?? 0
+        let warm = Volume.of(entries: warmUpLogged)
         return (SessionInsights.stats(session: s, entries: draft.entries).volume + warm, lastPounds(title: s.title))
     }
 }
@@ -2093,7 +2093,7 @@ extension AppStore {
         for log in all {
             guard let entries = Self.decode([String: LoggedItem].self, log.entries) else { continue }
             for (key, item) in entries.sorted(by: { $0.key < $1.key }) where key != SessionHeart.entryKey {
-                let name = key == WarmUp.entryKey ? "Warm-up" : item.exerciseID.flatMap { catalog.exercise($0)?.name } ?? key
+                let name = WarmUp.isEntryKey(key) ? "Warm-up" : item.exerciseID.flatMap { catalog.exercise($0)?.name } ?? key
                 for (i, s) in item.sets.enumerated() where s.isDone {
                     rows.append([f.string(from: log.date), q(log.title), String(log.week), q(name), String(i + 1),
                                  s.weight.map { lb($0) } ?? "", s.reps.map(String.init) ?? ""].joined(separator: ","))
@@ -2306,13 +2306,11 @@ extension AppStore {
 // MARK: - Warm-up pounds (Dec 1)
 
 extension AppStore {
-    /// Today's ticked warm-up steps on the main lift, as logged sets.
-    var warmUpLogged: LoggedItem? {
-        guard !draft.warmTicks.isEmpty else { return nil }
+    /// Today's ticked warm-up steps on every exercise, as saved entries ("_warmup", "_warmup:c2").
+    var warmUpLogged: [String: LoggedItem] {
+        guard !draft.warmTicks.isEmpty || !(draft.warmTicksByItem ?? [:]).isEmpty else { return [:] }
         let s = session
-        guard let item = s.items.first(where: { $0.kind == .main && $0.exerciseID != nil }), let id = item.exerciseID else { return nil }
-        let steps = WarmUp.ramp(lift: id, workWeight: weight(for: item, set: 0, in: s))
-        return WarmUp.logged(steps, ticks: draft.warmTicks) { draft.warmWeight(step: $0) }
+        return WarmUp.loggedAll(session: s, draft: draft) { weight(for: $0, set: 0, in: s) }
     }
 }
 
@@ -2387,7 +2385,12 @@ extension AppStore {
         }
         var rows: [(name: String, sets: [String])] = []
         var used = Set<String>()
-        if let w = entries[WarmUp.entryKey] { rows.append(("Warm-up", line(w, unit: .reps))); used.insert(WarmUp.entryKey) }
+        for (key, w) in entries.sorted(by: { $0.key < $1.key }) where WarmUp.isEntryKey(key) {
+            let itemKey = key == WarmUp.entryKey ? "main" : String(key.dropFirst(WarmUp.entryKey.count + 1))
+            let name = entries[itemKey]?.exerciseID.flatMap { catalog.exercise($0)?.name }
+            rows.append((name.map { "Warm-up · \($0)" } ?? "Warm-up", line(w, unit: .reps)))
+            used.insert(key)
+        }
         for i in built?.items ?? [] {
             guard let e = entries[i.key] else { continue }
             used.insert(i.key)

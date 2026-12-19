@@ -36,6 +36,8 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     public var custom: CustomWorkout?
     /// Main lifts saved from skipped sessions (2 sets each, today).
     public var rescues: [RescueLift]?
+    /// Ticked warm-up steps on exercises other than the main lift, by item key.
+    public var warmTicksByItem: [String: [Int]]?
 
     /// A new draft for the running program.
     public init(slot: Slot, state: ProgramState, readiness: Readiness = .normal) {
@@ -61,7 +63,7 @@ public struct SessionDraft: Codable, Equatable, Sendable {
 
     /// Records the start time the first time any work or warm-up step is logged.
     public mutating func noteStart(at date: Date) {
-        if startedAt == nil, hasWork || !warmTicks.isEmpty { startedAt = date }
+        if startedAt == nil, hasWork || !warmTicks.isEmpty || !(warmTicksByItem ?? [:]).isEmpty { startedAt = date }
     }
 
     /// Session inputs for the running program.
@@ -250,19 +252,34 @@ public struct SessionDraft: Codable, Equatable, Sendable {
     }
 
     /// Changes one warm-up step's weight; nil goes back to the calculated weight.
-    public mutating func setWarmWeight(_ weight: Double?, step index: Int) {
+    /// The main lift's steps are keyed "0", "1"...; other exercises "<item key>:0".
+    public mutating func setWarmWeight(_ weight: Double?, step index: Int, item key: String = "main") {
         var w = warmWeights ?? [:]
-        w["\(index)"] = weight
+        w[Self.warmKey(key, index)] = weight
         warmWeights = w.isEmpty ? nil : w
     }
 
-    public func warmWeight(step index: Int) -> Double? { warmWeights?["\(index)"] }
+    public func warmWeight(step index: Int, item key: String = "main") -> Double? { warmWeights?[Self.warmKey(key, index)] }
 
-    public mutating func toggleWarmTick(_ index: Int) {
-        if let i = warmTicks.firstIndex(of: index) {
-            warmTicks.remove(at: i)
+    static func warmKey(_ item: String, _ index: Int) -> String { item == "main" ? "\(index)" : "\(item):\(index)" }
+
+    /// Ticked warm-up steps for an exercise.
+    public func warmTicks(item key: String) -> [Int] { key == "main" ? warmTicks : warmTicksByItem?[key] ?? [] }
+
+    /// True when the exercise has any hand-edited warm-up weight.
+    public func hasWarmEdits(item key: String) -> Bool {
+        (warmWeights ?? [:]).keys.contains { key == "main" ? !$0.contains(":") : $0.hasPrefix(key + ":") }
+    }
+
+    public mutating func toggleWarmTick(_ index: Int, item key: String = "main") {
+        var ticks = warmTicks(item: key)
+        if let i = ticks.firstIndex(of: index) { ticks.remove(at: i) } else { ticks.append(index) }
+        if key == "main" {
+            warmTicks = ticks
         } else {
-            warmTicks.append(index)
+            var all = warmTicksByItem ?? [:]
+            all[key] = ticks.isEmpty ? nil : ticks
+            warmTicksByItem = all.isEmpty ? nil : all
         }
     }
 }
@@ -338,5 +355,6 @@ extension SessionDraft {
         restStarts = c.lenient([Date].self, .restStarts)
         custom = c.lenient(CustomWorkout.self, .custom)
         rescues = c.lenient([RescueLift].self, .rescues)
+        warmTicksByItem = c.lenientMap([Int].self, .warmTicksByItem)
     }
 }

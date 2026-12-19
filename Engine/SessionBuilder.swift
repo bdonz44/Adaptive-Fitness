@@ -54,6 +54,10 @@ public struct SessionItem: Equatable, Sendable {
     /// Heart-rate target for the work, as % of max (nil: a default by kind, see `HeartRate.target`).
     public var hrLow: Int? = nil
     public var hrHigh: Int? = nil
+    /// Warm-up sets chosen for this exercise (nil: the standard ramp on the main lift, none elsewhere; empty: none).
+    public var warmup: [WarmUpSet]? = nil
+    /// Exercises in this superset (nil: 2 for program pairs).
+    public var pairSize: Int? = nil
 
     public var isLift: Bool { kind == .main || kind == .accessory }
     /// Added by hand for today ("Add exercise"), keyed "x-<exercise id>".
@@ -64,8 +68,8 @@ public struct SessionItem: Equatable, Sendable {
     public static let extraCardioPrefix = extraPrefix + "cardio:"
     public static func extraCardioKey(_ name: String) -> String { extraCardioPrefix + name }
     public var isCardio: Bool { kind == .engine || kind == .finisher || kind == .run }
-    /// First item of a superset pair: its tick starts a 20 sec transition, not the rest.
-    public var startsPair: Bool { position == 0 }
+    /// Not the last exercise of its superset: its tick starts a 20 sec transition to the next one, not the rest.
+    public var startsPair: Bool { position.map { $0 < (pairSize ?? 2) - 1 } ?? false }
 }
 
 public struct SessionBlock: Equatable, Sendable {

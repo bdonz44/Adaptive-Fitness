@@ -7,19 +7,18 @@ struct WarmUpSection: View {
     @Environment(AppStore.self) private var store
     @Environment(RestTimer.self) private var timer
     let item: SessionItem
-    let liftID: String
     let session: Session
 
     var body: some View {
         let work = store.weight(for: item, set: 0, in: session)
-        let steps = WarmUp.ramp(lift: liftID, workWeight: work)
+        let steps = WarmUp.steps(for: item, workWeight: work)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Step 1 · Ramp up").font(.subheadline.weight(.semibold))
                 Spacer()
                 if let work { Text("to \(lb(work)) lb").font(.caption).foregroundStyle(Theme.secondary) }
             }
-            if work == nil {
+            if work == nil && item.equipment != .bw {
                 Text(WarmUp.placeholderHint)
                     .font(.caption)
                     .foregroundStyle(Theme.secondary)
@@ -27,7 +26,7 @@ struct WarmUpSection: View {
             ForEach(Array(steps.enumerated()), id: \.offset) { pair in
                 stepRow(pair.offset, pair.element)
             }
-            if store.draft.warmWeights != nil {
+            if store.draft.hasWarmEdits(item: item.key) {
                 Text("Edited weights stay for this session. Clear a box to go back to the plan.")
                     .font(.caption2).foregroundStyle(Theme.secondary)
             }
@@ -38,14 +37,14 @@ struct WarmUpSection: View {
     }
 
     private func stepRow(_ index: Int, _ step: WarmUpStep) -> some View {
-        let ticked = store.draft.warmTicks.contains(index)
-        let edited = store.draft.warmWeight(step: index)
+        let ticked = store.draft.warmTicks(item: item.key).contains(index)
+        let edited = store.draft.warmWeight(step: index, item: item.key)
         let weight = edited ?? step.weight
         return HStack(spacing: 10) {
             if step.weight != nil || edited != nil {
                 NumberField(placeholder: step.weight.map { lb($0) } ?? "–", value: edited ?? step.weight) { value in
                     // Typing the calculated number back (or clearing) returns to the plan.
-                    store.setWarmWeight(value == step.weight ? nil : value, step: index)
+                    store.setWarmWeight(value == step.weight ? nil : value, step: index, item: item.key)
                 }
                 Text("× \(step.reps)").monospacedDigit()
                 VStack(alignment: .leading, spacing: 0) {
@@ -58,7 +57,7 @@ struct WarmUpSection: View {
             Spacer()
             Button {
                 hideKeyboard()
-                store.toggleWarmTick(index)
+                store.toggleWarmTick(index, item: item.key)
                 if !ticked { timer.start(seconds: WarmUp.restSeconds, label: "Warm-up rest") }
             } label: {
                 Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
@@ -72,6 +71,7 @@ struct WarmUpSection: View {
     }
 
     private func plates(_ w: Double) -> String {
+        guard item.equipment == .bb else { return item.equipment == .db ? "each hand" : "" }
         let side = Plates.perSide(w)
         return side.isEmpty ? "Empty bar" : "\(Plates.text(w)) per side"
     }

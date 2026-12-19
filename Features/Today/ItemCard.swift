@@ -72,8 +72,8 @@ struct ItemCard: View {
                     Text(suggestionLine(suggestion))
                         .font(.footnote.weight(.medium))
                 }
-                if item.kind == .main, let id = item.exerciseID {
-                    WarmUpSection(item: item, liftID: id, session: session)
+                if WarmUp.has(item) {
+                    WarmUpSection(item: item, session: session)
                 }
                 ForEach(0..<active, id: \.self) { i in
                     SetRow(item: item, index: i, suggestion: suggestion, session: session)
@@ -95,7 +95,8 @@ struct ItemCard: View {
             let range = item.low == item.high ? "\(item.high)" : "\(item.low)-\(item.high)"
             var text = "\(item.sets) × \(range) \(unitWord(item.unit))"
             if item.side { text += " each side" }
-            if item.restSeconds > 0 { text += " · rest \(RestTimer.clock(TimeInterval(item.restSeconds)))" }
+            if item.startsPair { text += " · then straight to the next exercise" }
+            else if item.restSeconds > 0 { text += " · rest \(RestTimer.clock(TimeInterval(item.restSeconds)))" }
             return text
         case .engine:
             let rounds = item.rounds ?? 0

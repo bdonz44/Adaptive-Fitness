@@ -36,7 +36,7 @@ enum SetTick {
                           reps: Int?, effort: CoachCues.Effort?) {
         store.noteRestStart()
         if item.startsPair,
-           let partner = session.items.first(where: { $0.pair == item.pair && $0.position == 1 }) {
+           let partner = session.items.first(where: { $0.pair == item.pair && $0.position == (item.position ?? 0) + 1 }) {
             timer.start(seconds: RestTimer.transitionSeconds, label: "Transition to \(partner.name)")
             return
         }
