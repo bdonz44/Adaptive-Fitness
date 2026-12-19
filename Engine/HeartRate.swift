@@ -244,7 +244,7 @@ public struct SessionHeart: Codable, Equatable, Sendable {
 
     /// "~420 kcal" for an estimate, "420 kcal" from WHOOP.
     public var caloriesText: String? {
-        calories.map { (calorieSource == .whoop || (calorieSource == nil && fromWhoop) ? "" : "~") + "\($0) kcal" }
+        calories.map { (calorieSource == .whoop || calorieSource == .manual || (calorieSource == nil && fromWhoop) ? "" : "~") + "\($0) kcal" }
     }
 
     public init(whoop w: WhoopWorkout) {

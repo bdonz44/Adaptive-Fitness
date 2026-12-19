@@ -3,7 +3,7 @@ import Foundation
 /// Calories burned in a workout. WHOOP's number when it has scored the workout; otherwise an
 /// estimate from live heart rate (Keytel et al. 2005, men), or from time (about 5 METs for lifting).
 public enum Calories {
-    public enum Source: String, Codable, Sendable { case whoop, heart, time }
+    public enum Source: String, Codable, Sendable { case whoop, heart, time, manual }
 
     /// kcal per minute at a heart rate (Keytel 2005, men; below 90 bpm the formula overshoots, so
     /// it's floored at a resting-plus rate).

@@ -5,6 +5,7 @@ import Hybrid12Engine
 struct SessionHistoryView: View {
     @Environment(AppStore.self) private var store
     @State private var items: [HistoryItem] = []
+    @State private var logging = false
 
     var body: some View {
         let look = Theme.look
@@ -47,6 +48,12 @@ struct SessionHistoryView: View {
         }
         .navigationTitle("Session history")
         .onAppear { items = store.history() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { logging = true } label: { Label("Log a past workout", systemImage: "plus") }
+            }
+        }
+        .sheet(isPresented: $logging, onDismiss: { items = store.history() }) { LogPastWorkoutView() }
     }
 
     private var groups: [(start: Date, items: [HistoryItem])] {

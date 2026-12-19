@@ -2439,3 +2439,29 @@ extension AppStore {
         burnedSessions.filter { Calendar.current.isDateInToday($0.date) }.reduce(0) { $0 + $1.kcal }
     }
 }
+
+// MARK: - Log a past workout (Dec 19)
+
+extension AppStore {
+    /// Saves a workout done earlier (or away from the app) like any finished one: every stat counts it.
+    /// It never moves the program's week or the working weights; the lifts' history gets each best set.
+    func logPastWorkout(_ w: PastWorkout) {
+        guard !w.isEmpty else { return }
+        let week = PastWorkout.week(for: w.date, logs: weekLogs.map { (week: $0.week, date: $0.date) }, current: program.week)
+        let entries = w.entries(weightLb: weighIns.last?.pounds ?? 185)
+        if w.cardioMinutes > 0 { addCardio(w.cardioMinutes, week: week) }
+        context.insert(StoredLog(date: w.date, week: week, phase: 0, slot: Slot.R.rawValue,
+                                 title: w.title.isEmpty ? "Logged workout" : w.title, readiness: Readiness.normal.rawValue,
+                                 cardioMinutes: w.cardioMinutes, entries: Self.encode(entries) ?? Data()))
+        for (id, entry) in w.history() {
+            var rec = lifts[id] ?? LiftRecord(exerciseID: id, workingWeight: entry.weight)
+            rec.history.append(entry)
+            rec.history.sort { $0.date < $1.date }
+            if rec.history.count > 100 { rec.history.removeFirst(rec.history.count - 100) }
+            lifts[id] = rec
+            saveLift(id, rec)
+        }
+        save()
+        load()
+    }
+}

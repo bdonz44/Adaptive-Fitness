@@ -422,6 +422,7 @@ struct WorkingWeightsCard: View {
 
 struct RecentSessionsCard: View {
     @Environment(AppStore.self) private var store
+    @State private var logPast = false
 
     var body: some View {
         Card(title: "Recent sessions") {
@@ -429,6 +430,10 @@ struct RecentSessionsCard: View {
                 Label("All sessions, this week and why today", systemImage: "list.bullet.rectangle")
                     .font(.subheadline.weight(.semibold))
             }
+            Button { logPast = true } label: {
+                Label("Log a past workout", systemImage: "calendar.badge.plus").font(.subheadline.weight(.semibold))
+            }
+            .sheet(isPresented: $logPast) { LogPastWorkoutView() }
             if store.recentLogs.isEmpty {
                 Text("Nothing logged yet.")
                     .font(.subheadline)
