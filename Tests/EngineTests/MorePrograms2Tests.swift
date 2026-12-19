@@ -66,7 +66,6 @@ import Testing
             for l in [4, 12] {
                 for w in 1...l {
                     let s = ProgramPreview.sessions(id, days: id.defaultDays, length: l, week: w)
-                    #expect(s.count == ProgramLength.valid(l) > 0 ? s.count : 0)
                     #expect(!s.isEmpty && s.allSatisfy { !$0.blocks.isEmpty }, "\(id) \(l)wk w\(w)")
                 }
             }
