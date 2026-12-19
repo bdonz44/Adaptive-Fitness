@@ -31,7 +31,7 @@ struct SessionHistoryView: View {
                         }
                     }
                 }
-            } header: { Text("This week (week \(store.week.wk))") } footer: {
+            } header: { Text("This week (week \(store.program.weekInBlock))") } footer: {
                 Text("Orange: counted as done with no workout saved (skipped, or marked done by hand). Fix it on Plan → Week sessions.")
             }
             ForEach(groups, id: \.start) { g in

@@ -121,7 +121,7 @@ struct HomeView: View {
                 SectionLabel(text: store.draft.startedAt == nil ? "Today's mission" : "In progress", color: look.accent)
                 Text(look.uppercaseTitles ? session.title.uppercased() : session.title)
                     .font(look.title(44)).minimumScaleFactor(0.5).lineLimit(2)
-                Text("Day \(day) of \(program.order.count) · Week \(week.wk) · \(program.program.phaseName(week.phase)) · about \(TimeBox.minutes(session)) min")
+                Text("Day \(day) of \(program.order.count) · Week \(program.weekInBlock) · \(program.program.phaseName(week.phase)) · about \(TimeBox.minutes(session)) min")
                     .font(.subheadline).foregroundStyle(look.secondary)
                 if let note = store.dayNote {
                     Label(note, systemImage: "heart.text.square.fill").font(.subheadline.weight(.semibold))
@@ -189,11 +189,12 @@ struct HomeView: View {
                     }
                 }
             }
-            ProgressView(value: Double(store.week.wk - 1) + Double(program.doneCount) / Double(max(1, program.order.count)), total: 12)
+            ProgressView(value: Double(program.weekInBlock - 1) + Double(program.doneCount) / Double(max(1, program.order.count)), total: Double(program.length))
                 .tint(look.accent)
             let finish = HomeInsights.finishLine(week: store.week, doneThisWeek: program.doneCount, perWeek: program.order.count,
-                                                 recentLogDates: store.logs.filter { $0.slot != .R }.map(\.date), now: Date())
-            Text("\(program.program.name) · week \(store.week.wk) of 12 · \(finish.left) sessions to go"
+                                                 recentLogDates: store.logs.filter { $0.slot != .R }.map(\.date), now: Date(),
+                                                 weekInBlock: program.weekInBlock, length: program.length)
+            Text("\(program.program.name) · week \(program.weekInBlock) of \(program.length) · \(finish.left) sessions to go"
                  + (finish.date.map { " · done around \($0.formatted(.dateTime.month(.abbreviated).day()))" } ?? ""))
                 .font(.caption).foregroundStyle(look.secondary)
         }

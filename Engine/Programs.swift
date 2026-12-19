@@ -139,7 +139,14 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
 
 extension ProgramState {
     /// The week within the running program (week 1 = its first week).
-    public var programWeek: ProgramWeek { ProgramWeek(week - startWeek + 1) }
+    public var programWeek: ProgramWeek { ProgramLength.programWeek(position: position, length: length) }
+
+    /// Weeks since the program started (1, 2, 3... never resets).
+    public var position: Int { max(1, week - startWeek + 1) }
+    /// The week to show: 1...length ("Week 3 of 6").
+    public var weekInBlock: Int { (position - 1) % length + 1 }
+    /// Which run through the program (1 for the first time).
+    public var run: Int { (position - 1) / length + 1 }
 
     /// The required sessions this week, in order.
     public var order: [Slot] { ProgramLibrary.order(program, days: days) }
@@ -162,6 +169,7 @@ extension ProgramState {
             out.append("@p:\(program.rawValue):\(days):\(startWeek)")
         }
         for (id, wk) in resumeWeeks.sorted(by: { $0.key < $1.key }) { out.append("@r:\(id):\(wk)") }
+        if length != 12 { out.append("@l:\(length)") }
         return out
     }
 
@@ -172,6 +180,7 @@ extension ProgramState {
         days = ProgramID.hybrid12.defaultDays
         startWeek = 1
         resumeWeeks = [:]
+        length = 12
         for entry in stored where entry.hasPrefix(Self.markerPrefix) {
             let parts = entry.dropFirst().split(separator: ":").map(String.init)
             if parts.first == "p", parts.count == 4, let id = ProgramID(rawValue: parts[1]),
@@ -181,6 +190,8 @@ extension ProgramState {
                 startWeek = min(s, week)
             } else if parts.first == "r", parts.count == 3, let w = Int(parts[2]) {
                 resumeWeeks[parts[1]] = w
+            } else if parts.first == "l", parts.count == 2, let l = Int(parts[1]) {
+                length = ProgramLength.valid(l)
             }
         }
     }
@@ -190,21 +201,79 @@ extension Program {
     /// Switch programs. The current program's week is kept so you can come back to it;
     /// the new one starts where you left it (or week 1) on a fresh week number, so
     /// logs from different programs never share a week.
-    public static func switchTo(_ id: ProgramID, days: Int, state: ProgramState) -> ProgramState {
+    public static func switchTo(_ id: ProgramID, days: Int, length: Int? = nil, state: ProgramState) -> ProgramState {
         var s = state
         let d = id.dayOptions.contains(days) ? days : id.defaultDays
         if id == s.program {
+            if let length {
+                let l = ProgramLength.valid(length)
+                // Shortening past the week you're on: you're in the new last week, not a new run.
+                if s.position > l && s.position <= s.length { s.startWeek = s.week - l + 1 }
+                s.length = l
+            }
             s.days = d
             s.doneSlots = s.doneSlots.filter { slot in s.order.contains { $0.rawValue == slot } }
             return s
         }
-        s.resumeWeeks[s.program.rawValue] = s.programWeek.week
+        s.resumeWeeks[s.program.rawValue] = s.position
         let resume = s.resumeWeeks.removeValue(forKey: id.rawValue) ?? 1
         s.week += 1
         s.startWeek = s.week - (resume - 1)
         s.program = id
         s.days = d
+        s.length = ProgramLength.valid(length ?? 12)
         s.doneSlots = []
         return s
+    }
+}
+
+// MARK: - Program length (Dec 19)
+
+/// Programs run 4, 6, 8, 10 or 12 weeks. A shorter program keeps all three phases (Foundation,
+/// Build, Define) by stepping through the 12-week plan faster, so every program's doses, rotations
+/// and progression work unchanged. Back-off weeks: 12 weeks has weeks 4 and 8; 8 and 10 weeks
+/// keep week 4; 4 and 6 weeks have none.
+public enum ProgramLength {
+    public static let options = [4, 6, 8, 10, 12]
+
+    /// Each week of a shorter program, as the week of the 12-week plan it trains like.
+    static let maps: [Int: [Int]] = [
+        4: [1, 5, 9, 11],
+        6: [1, 2, 5, 6, 9, 10],
+        8: [1, 2, 3, 4, 5, 6, 9, 10],
+        10: [1, 2, 3, 4, 5, 6, 7, 9, 10, 11],
+        12: Array(1...12),
+    ]
+
+    public static func valid(_ length: Int) -> Int { maps[length] != nil ? length : 12 }
+
+    /// The 12-week-plan week for week `position` of a program `length` weeks long (runs repeat).
+    public static func programWeek(position: Int, length: Int) -> ProgramWeek {
+        let l = valid(length)
+        let n = max(1, position)
+        guard l != 12 else { return ProgramWeek(n) }
+        let map = maps[l]!
+        return ProgramWeek((n - 1) / l * 12 + map[(n - 1) % l])
+    }
+
+    /// First week (1...length) of a phase in a program this long.
+    public static func phaseStart(_ phase: Phase, length: Int) -> Int {
+        let map = maps[valid(length)]!
+        return (map.firstIndex { ProgramWeek($0).phase == phase } ?? 0) + 1
+    }
+
+    /// What each week of the program is (for the Plan tab).
+    public static func weeks(length: Int) -> [(week: Int, phase: Phase, isDeload: Bool)] {
+        maps[valid(length)]!.enumerated().map { (i, w) in (i + 1, ProgramWeek(w).phase, ProgramWeek(w).isDeload) }
+    }
+
+    public static func describe(_ length: Int) -> String {
+        switch valid(length) {
+        case 4: return "4 weeks: one week of each phase plus a peak week. No back-off week."
+        case 6: return "6 weeks: two weeks per phase. No back-off week."
+        case 8: return "8 weeks: Foundation with a back-off week 4, then Build and Define."
+        case 10: return "10 weeks: a back-off week 4, a full Build, three weeks of Define."
+        default: return "12 weeks: four weeks per phase, back-off weeks 4 and 8."
+        }
     }
 }

@@ -98,7 +98,7 @@ public struct WeeklyReview: Equatable, Sendable {
         }
 
         let pw = state.programWeek
-        var next = "\(state.program.name) · Week \(pw.wk) of 12 · \(state.program.phaseName(pw.phase))"
+        var next = "\(state.program.name) · Week \(state.weekInBlock) of \(state.length) · \(state.program.phaseName(pw.phase))"
         if pw.isDeload { next += " · back-off week" }
         let left = state.order.filter { !state.isDone($0) }
         if left.count < state.order.count && !left.isEmpty {

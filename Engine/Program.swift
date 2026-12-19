@@ -134,6 +134,9 @@ public struct ProgramState: Codable, Equatable, Sendable {
     public var startWeek: Int
     /// Where to pick other programs back up (program id -> program week).
     public var resumeWeeks: [String: Int]
+    /// How many weeks the running program lasts (4, 6, 8, 10 or 12). Shorter programs move through
+    /// the same three phases faster (see `ProgramLength`).
+    public var length: Int = 12
 
     public init(week: Int = 1, doneSlots: [String] = [], startDate: Date? = nil, runMinutes: Int = Program.defaultRunMinutes,
                 program: ProgramID = .hybrid12, days: Int? = nil, startWeek: Int = 1, resumeWeeks: [String: Int] = [:]) {
@@ -157,6 +160,7 @@ public struct ProgramState: Codable, Equatable, Sendable {
         days = try c.decodeIfPresent(Int.self, forKey: .days) ?? program.defaultDays
         startWeek = try c.decodeIfPresent(Int.self, forKey: .startWeek) ?? 1
         resumeWeeks = try c.decodeIfPresent([String: Int].self, forKey: .resumeWeeks) ?? [:]
+        length = ProgramLength.valid(try c.decodeIfPresent(Int.self, forKey: .length) ?? 12)
     }
 
     public func isDone(_ slot: Slot) -> Bool { doneSlots.contains(slot.rawValue) }
@@ -238,7 +242,7 @@ extension Program {
 
     private static func advance(_ state: ProgramState) -> WeekAdvance {
         var s = state
-        let finished = s.programWeek.week
+        let finished = s.weekInBlock
         s.week += 1
         s.doneSlots = []
         var message = "Week \(finished) done."
@@ -246,11 +250,11 @@ extension Program {
         return WeekAdvance(state: s, finishedWeek: finished, message: message)
     }
 
-    /// Jump to week 1-12 within the current cycle. Clears done (the caller also clears the draft).
+    /// Jump to week 1...length within the current run of the program. Clears done (the caller also clears the draft).
     public static func jump(toWeekInCycle n: Int, state: ProgramState) -> ProgramState {
         var s = state
-        let target = min(12, max(1, n))
-        let programWeek = (state.programWeek.cycle - 1) * 12 + target
+        let target = min(state.length, max(1, n))
+        let programWeek = (state.position - 1) / state.length * state.length + target
         s.week = s.startWeek - 1 + programWeek
         s.doneSlots = []
         // After any program switch, earlier absolute weeks may hold another program's logs.

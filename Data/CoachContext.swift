@@ -9,7 +9,7 @@ extension AppStore {
         var lines: [String] = []
         lines.append("Today: \(now.formatted(date: .complete, time: .shortened)).")
         lines.append("Athlete: Brandon\(age.map { ", \($0)" } ?? ""), home gym. Goal: stronger, leaner, higher VO2 max.")
-        lines.append("Program: \(program.program.name), \(program.days) days a week, week \(week.wk) of 12, \(program.program.phaseName(week.phase))\(week.isDeload ? " (back-off week)" : ""). \(program.doneCount) of \(program.order.count) sessions done this week.")
+        lines.append("Program: \(program.program.name), \(program.days) days a week, week \(program.weekInBlock) of \(program.length), \(program.program.phaseName(week.phase))\(week.isDeload ? " (back-off week)" : ""). \(program.doneCount) of \(program.order.count) sessions done this week.")
         var today = "Today's session (\(s.title)\(draft.startedAt != nil ? ", in progress" : "")):"
         for item in s.items {
             if item.isLift {

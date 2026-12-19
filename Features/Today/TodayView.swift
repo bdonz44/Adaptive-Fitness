@@ -253,7 +253,7 @@ struct WeekHeader: View {
         let look = Theme.look
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
-                SectionLabel(text: "Week \(week.wk) / 12 · \(store.program.program.phaseName(week.phase))" + (week.cycle > 1 ? " · Cycle \(week.cycle)" : ""))
+                SectionLabel(text: "Week \(store.program.weekInBlock) / \(store.program.length) · \(store.program.program.phaseName(week.phase))" + (store.program.run > 1 ? " · Round \(store.program.run)" : ""))
                 Spacer()
                 if week.isDeload {
                     Text("Back-off week")
@@ -400,7 +400,7 @@ struct ReEntryBanner: View {
 
     var body: some View {
         let look = Theme.look
-        let phaseStart = store.week.phase.rawValue * 4 + 1
+        let phaseStart = ProgramLength.phaseStart(store.week.phase, length: store.program.length)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.uturn.backward.circle.fill").font(.title2).foregroundStyle(look.accent)
@@ -408,7 +408,7 @@ struct ReEntryBanner: View {
             }
             Text(ReEntry.message(plan)).font(.subheadline)
                 .fixedSize(horizontal: false, vertical: true)
-            if plan.offerPhaseRestart && store.week.wk != phaseStart {
+            if plan.offerPhaseRestart && store.program.weekInBlock != phaseStart {
                 Button { confirmPhase = true } label: {
                     Text("Restart \(store.program.program.phaseName(store.week.phase)) at week \(phaseStart)")
                         .font(.subheadline.weight(.bold))

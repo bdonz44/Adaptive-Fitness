@@ -133,7 +133,7 @@ public enum Milestones {
                                  detail: "\(Fmt.lb(t)) lb below your first weigh-in.", progress: lost, target: t))
         }
         out.append(Milestone(id: "block-1", kind: .program, title: "Finished a 12-week block",
-                             detail: "All 12 weeks of a program.", progress: Double(f.blocksFinished), target: 1))
+                             detail: "Every week of a program.", progress: Double(f.blocksFinished), target: 1))
         return out
     }
 

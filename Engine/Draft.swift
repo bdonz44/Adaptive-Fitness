@@ -70,6 +70,7 @@ public struct SessionDraft: Codable, Equatable, Sendable {
         c.program = state.program
         c.days = state.days
         c.startWeek = state.startWeek
+        c.length = state.length
         return c
     }
 

@@ -185,8 +185,8 @@ extension HomeInsights {
 
     /// Sessions left in the 12 weeks and, at your recent pace, when you'll finish.
     public static func finishLine(week: ProgramWeek, doneThisWeek: Int, perWeek: Int, recentLogDates: [Date],
-                                  now: Date) -> (left: Int, date: Date?) {
-        let left = max(0, (12 - week.wk) * perWeek + (perWeek - doneThisWeek))
+                                  now: Date, weekInBlock: Int? = nil, length: Int = 12) -> (left: Int, date: Date?) {
+        let left = max(0, (length - (weekInBlock ?? week.wk)) * perWeek + (perWeek - doneThisWeek))
         let lastMonth = recentLogDates.filter { $0 > now.addingTimeInterval(-28 * 86400) && $0 <= now }.count
         guard lastMonth >= 2 else { return (left, nil) }
         let perDay = Double(lastMonth) / 28

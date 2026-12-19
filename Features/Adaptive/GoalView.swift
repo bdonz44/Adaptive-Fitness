@@ -146,8 +146,8 @@ struct NextBlockCard: View {
     var body: some View {
         if let next = store.nextBlock {
             let look = Theme.look
-            let wk = (store.program.programWeek.week - 1) % 12 + 1
-            Card(title: wk >= 12 ? "Block done: what's next" : "Next block (after week 12)") {
+            let wk = store.program.weekInBlock
+            Card(title: wk >= store.program.length ? "Block done: what's next" : "Next block (after week \(store.program.length))") {
                 Text(next.program.name).font(.title3.weight(.heavy))
                 Text(next.reason).font(.subheadline).foregroundStyle(look.secondary)
                     .fixedSize(horizontal: false, vertical: true)

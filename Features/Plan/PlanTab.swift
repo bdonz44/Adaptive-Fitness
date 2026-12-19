@@ -137,7 +137,7 @@ struct PlanTab: View {
 
     private func header(_ week: ProgramWeek) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(id.name) · Week \(week.wk) of 12 · \(id.phaseName(week.phase))").font(.headline)
+            Text("\(id.name) · Week \(store.program.weekInBlock) of \(store.program.length) · \(id.phaseName(week.phase))").font(.headline)
             Text("Cycle \(week.cycle) · \(store.program.doneCount) of \(store.program.order.count) sessions done this week")
                 .font(.subheadline)
                 .foregroundStyle(Theme.secondary)
@@ -146,7 +146,7 @@ struct PlanTab: View {
 
     /// Which sessions count as done this week, and why. Tap to fix a wrong one.
     private func thisWeekCard(_ week: ProgramWeek) -> some View {
-        Card(title: "Week \(week.wk) sessions") {
+        Card(title: "Week \(store.program.weekInBlock) sessions") {
             Text("Tap Mark to fix a session that's wrong.")
                 .font(.caption).foregroundStyle(Theme.secondary)
             NavigationLink { SessionHistoryView() } label: {
@@ -189,12 +189,12 @@ struct PlanTab: View {
     }
 
     private func weeksCard(_ week: ProgramWeek) -> some View {
-        Card(title: "This cycle") {
+        Card(title: "This program (\(store.program.length) weeks)") {
             Text("Tap a week to jump to it.")
                 .font(.caption)
                 .foregroundStyle(Theme.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
-                ForEach(PlanText.cycleWeeks(current: week.week)) { w in
+                ForEach(PlanText.programWeeks(store.program)) { w in
                     Button {
                         if w.status != .current { jumpTarget = w.wk }
                     } label: {

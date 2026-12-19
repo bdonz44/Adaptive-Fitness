@@ -122,6 +122,8 @@ public struct SessionContext: Equatable, Sendable {
     public var program: ProgramID
     public var days: Int
     public var startWeek: Int
+    /// Program length in weeks (4-12): shorter programs step through the phases faster.
+    public var length: Int = 12
 
     public init(week: Int, readiness: Readiness = .normal, swaps: [String: String] = [:],
                 condSwap: Int? = nil, finSwap: Int? = nil, runMinutes: Int = Program.defaultRunMinutes,
@@ -167,7 +169,7 @@ public enum SessionBuilder {
     }
 
     public static func build(slot: Slot, context: SessionContext, catalog: Catalog = .bundled) -> Session {
-        let week = ProgramWeek(context.week - context.startWeek + 1)
+        let week = ProgramLength.programWeek(position: context.week - context.startWeek + 1, length: context.length)
         var session = context.program == .hybrid12
             ? buildHybrid(slot: slot, context: context, week: week, catalog: catalog)
             : ProgramLibrary.build(slot: slot, context: context, week: week, catalog: catalog)

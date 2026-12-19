@@ -45,6 +45,14 @@ public enum PlanText {
         }
     }
 
+    /// Every week of the running program (4-12 of them), numbered 1...length.
+    public static func programWeeks(_ state: ProgramState) -> [PlanWeek] {
+        ProgramLength.weeks(length: state.length).map { w in
+            let status: WeekStatus = w.week < state.weekInBlock ? .past : (w.week == state.weekInBlock ? .current : .upcoming)
+            return PlanWeek(wk: w.week, phase: w.phase, isDeload: w.isDeload, status: status)
+        }
+    }
+
     /// One line per session for a phase, in week order:
     /// "Day 1 · Upper Physique: Overhead Press + 2 superset pairs + finisher"
     public static func sessions(_ phase: Phase, runMinutes: Int = Program.defaultRunMinutes,

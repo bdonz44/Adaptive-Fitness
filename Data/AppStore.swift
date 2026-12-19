@@ -318,14 +318,14 @@ final class AppStore {
 
     /// "Week 3" for a log's stored (absolute) week, counted in the running program when it's from it.
     func displayWeek(_ absolute: Int) -> Int {
-        absolute >= program.startWeek ? ProgramWeek(absolute - program.startWeek + 1).wk : ProgramWeek(absolute).wk
+        absolute >= program.startWeek ? (absolute - program.startWeek) % program.length + 1 : ProgramWeek(absolute).wk
     }
 
     func slotName(_ slot: Slot) -> String { program.slotName(slot) }
 
     /// Switch programs or days a week. Today's unfinished session is dropped.
-    func chooseProgram(_ id: ProgramID, days: Int) {
-        setProgram(Program.switchTo(id, days: days, state: program))
+    func chooseProgram(_ id: ProgramID, days: Int, length: Int? = nil) {
+        setProgram(Program.switchTo(id, days: days, length: length, state: program))
         resetDraft()
         markLoggedThisWeek()
     }
@@ -399,7 +399,7 @@ final class AppStore {
 
     /// "Restart the phase" (offered after 28+ days off): back to its first week.
     func restartPhase() {
-        jump(toWeekInCycle: week.phase.rawValue * 4 + 1)
+        jump(toWeekInCycle: ProgramLength.phaseStart(week.phase, length: program.length))
     }
 
     /// "Time today": nil is the full session.
@@ -442,7 +442,7 @@ final class AppStore {
 
     var milestoneFacts: Milestones.Facts {
         Milestones.Facts(sessions: sessionsLoggedTotal, bestStreak: bestStreak, lifts: lifts, weighIns: weighIns,
-                         blocksFinished: (program.programWeek.week - 1) / 12)
+                         blocksFinished: (program.position - 1) / program.length)
     }
 
     var milestones: [Milestone] { Milestones.all(milestoneFacts) }
@@ -479,7 +479,7 @@ final class AppStore {
         let s = session
         let snap = WidgetSnapshot(
             title: s.title,
-            subtitle: "Day \((program.order.firstIndex(of: s.slot) ?? 0) + 1) of \(program.order.count) · Week \(week.wk)",
+            subtitle: "Day \((program.order.firstIndex(of: s.slot) ?? 0) + 1) of \(program.order.count) · Week \(program.weekInBlock)",
             done: program.doneCount, total: program.order.count, streak: streak,
             proteinEaten: nutritionAdvice == nil ? nil : proteinToday, proteinTarget: nutritionAdvice?.proteinGrams,
             recovery: recovery ?? WidgetSnapshot.read()?.recovery, doneToday: loggedToday, updated: Date())
@@ -1607,22 +1607,22 @@ extension AppStore {
 
     var goalPlan: [GoalPlanner.Block] {
         guard let g = goal else { return [] }
-        return GoalPlanner.plan(g, current: program.program, weeksLeftInBlock: 12 - (program.programWeek.week - 1) % 12, now: Date())
+        return GoalPlanner.plan(g, current: program.program, weeksLeftInBlock: program.length - program.weekInBlock + 1, now: Date())
     }
 
     // MARK: 6. Next block
 
     /// From week 10 of a 12-week block: what to run next, and why.
     var nextBlock: (program: ProgramID, reason: String)? {
-        let wk = (program.programWeek.week - 1) % 12 + 1
-        guard wk >= 10 else { return nil }
+        let wk = program.weekInBlock
+        guard wk >= max(1, program.length - 2) else { return nil }
         return GoalPlanner.nextBlock(after: program.program, goal: goal, results: blockResults,
                                      aboveGoalWeight: nutritionSettings.goalWeight.map { (weighIns.last?.pounds ?? 0) > $0 + 1 } ?? true)
     }
 
     /// How this 12-week block went: sessions done, weight, main lifts, fitness.
     var blockResults: GoalPlanner.BlockResults {
-        let blockStartWeek = program.week - (program.programWeek.week - 1) % 12
+        let blockStartWeek = program.week - (program.weekInBlock - 1)
         let inBlock = weekLogs.filter { $0.week >= blockStartWeek && $0.week <= program.week && $0.slot != Slot.R.rawValue }
         let weeks = max(1, program.week - blockStartWeek + 1)
         let adherence = min(1, Double(inBlock.count) / Double(weeks * program.order.count))

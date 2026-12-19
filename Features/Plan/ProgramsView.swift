@@ -6,7 +6,8 @@ struct ProgramsView: View {
     @Environment(AppStore.self) private var store
     @Environment(RestTimer.self) private var timer
     @State private var days: [ProgramID: Int] = [:]
-    @State private var pending: (id: ProgramID, days: Int)?
+    @State private var lengths: [ProgramID: Int] = [:]
+    @State private var pending: (id: ProgramID, days: Int, length: Int)?
 
     var body: some View {
         let look = Theme.look
@@ -27,9 +28,9 @@ struct ProgramsView: View {
         .confirmationDialog(title, isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                             titleVisibility: .visible) {
             if let p = pending {
-                Button(p.id == store.program.program ? "Switch to \(p.days) days" : "Start \(p.id.name)") {
+                Button(p.id == store.program.program ? "Change to \(p.days) days, \(p.length) weeks" : "Start \(p.id.name)") {
                     timer.done()
-                    store.chooseProgram(p.id, days: p.days)
+                    store.chooseProgram(p.id, days: p.days, length: p.length)
                     pending = nil
                 }
             }
@@ -40,24 +41,25 @@ struct ProgramsView: View {
 
     private var title: String {
         guard let p = pending else { return "" }
-        return p.id == store.program.program ? "\(p.days) days a week?" : "Switch to \(p.id.name)?"
+        return p.id == store.program.program ? "\(p.days) days a week, \(p.length) weeks?" : "Switch to \(p.id.name)?"
     }
 
     private var message: String {
         guard let p = pending else { return "" }
         let lost = store.draft.hasWork ? " Today's unfinished session is cleared." : ""
         if p.id == store.program.program {
-            return "Same week, \(p.days) sessions instead of \(store.program.days).\(lost)"
+            return "Same week, \(p.days) sessions a week, \(p.length)-week program. \(ProgramLength.describe(p.length))\(lost)"
         }
         let resume = store.program.resumeWeeks[p.id.rawValue]
         let at = resume.map { "picks up at week \($0)" } ?? "starts at week 1"
-        return "\(p.id.name) \(at), \(p.days) days a week. \(store.program.program.name) remembers week \(store.week.week) for when you come back.\(lost)"
+        return "\(p.id.name) \(at), \(p.days) days a week for \(p.length) weeks. \(store.program.program.name) remembers week \(store.program.weekInBlock) for when you come back.\(lost)"
     }
 
     private func card(_ id: ProgramID) -> some View {
         let look = Theme.look
         let current = id == store.program.program
         let chosen = days[id] ?? (current ? store.program.days : id.defaultDays)
+        let chosenLength = lengths[id] ?? (current ? store.program.length : 12)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(id.name).font(.title3.weight(.heavy))
@@ -81,12 +83,18 @@ struct ProgramsView: View {
             } else {
                 Text("\(chosen) days a week").font(.caption).foregroundStyle(look.secondary)
             }
+            Picker("Length", selection: Binding(get: { chosenLength }, set: { lengths[id] = $0 })) {
+                ForEach(ProgramLength.options, id: \.self) { Text("\($0) wk").tag($0) }
+            }
+            .pickerStyle(.segmented)
+            Text(ProgramLength.describe(chosenLength)).font(.caption).foregroundStyle(look.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             Text(ProgramLibrary.days(id, days: chosen).map(\.name).joined(separator: " · ").ifEmpty(hybridDays))
                 .font(.caption).foregroundStyle(look.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if !current || chosen != store.program.days {
-                Button { pending = (id, chosen) } label: {
-                    Text(current ? "Switch to \(chosen) days" : "Start this program").accentButton()
+            if !current || chosen != store.program.days || chosenLength != store.program.length {
+                Button { pending = (id, chosen, chosenLength) } label: {
+                    Text(current ? "Change to \(chosen) days, \(chosenLength) weeks" : "Start this program").accentButton()
                 }
                 .buttonStyle(.plain)
             }

@@ -12,7 +12,7 @@ struct WeeklyCheckInCard: View {
         let look = Theme.look
         if store.needsCheckIn {
             VStack(alignment: .leading, spacing: 12) {
-                SectionLabel(text: "Week \(store.week.wk) check-in", color: look.accent)
+                SectionLabel(text: "Week \(store.program.weekInBlock) check-in", color: look.accent)
                 Text("Three taps and this week's sessions fit how you're doing.")
                     .font(.subheadline).foregroundStyle(look.secondary)
                     .fixedSize(horizontal: false, vertical: true)
