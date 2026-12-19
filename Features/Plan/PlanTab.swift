@@ -193,6 +193,9 @@ struct PlanTab: View {
             Text("Tap a week to jump to it.")
                 .font(.caption)
                 .foregroundStyle(Theme.secondary)
+            NavigationLink { ProgramPreviewView(id: store.program.program) } label: {
+                Label("Preview every week's workouts", systemImage: "eye").font(.subheadline.weight(.semibold))
+            }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                 ForEach(PlanText.programWeeks(store.program)) { w in
                     Button {

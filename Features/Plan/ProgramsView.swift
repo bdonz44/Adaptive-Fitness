@@ -92,6 +92,9 @@ struct ProgramsView: View {
             Text(ProgramLibrary.days(id, days: chosen).map(\.name).joined(separator: " · ").ifEmpty(hybridDays))
                 .font(.caption).foregroundStyle(look.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            NavigationLink { ProgramPreviewView(id: id) } label: {
+                Label("Preview every week and day", systemImage: "eye").font(.subheadline.weight(.semibold))
+            }
             if !current || chosen != store.program.days || chosenLength != store.program.length {
                 Button { pending = (id, chosen, chosenLength) } label: {
                     Text(current ? "Change to \(chosen) days, \(chosenLength) weeks" : "Start this program").accentButton()

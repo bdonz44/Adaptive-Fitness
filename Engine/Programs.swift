@@ -324,3 +324,40 @@ public enum ProgramLength {
         }
     }
 }
+
+// MARK: - Preview (Dec 19)
+
+/// Any program's sessions for any week, without starting it (Plan > Programs > Preview).
+public enum ProgramPreview {
+    public static func sessions(_ id: ProgramID, days: Int, length: Int, week: Int,
+                                gear: GearProfile = .standard, catalog: Catalog = .bundled) -> [Session] {
+        var state = ProgramState(week: max(1, week), program: id, days: days)
+        state.length = ProgramLength.valid(length)
+        return state.order.map { slot in
+            var ctx = SessionDraft(slot: slot, state: state).context(for: state)
+            ctx.gear = gear
+            return SessionBuilder.build(slot: slot, context: ctx, catalog: catalog)
+        }
+    }
+
+    /// "4 × 5 · rest 2:30", "3 × 8-12 each side", "6 rounds · 2:00 on / 1:00 off", "40 min".
+    public static func line(_ item: SessionItem) -> String {
+        if item.isCardio {
+            let r = item.rounds ?? item.high
+            if item.unit == .min { return "\(r) min" }
+            if let w = item.intervalWork, let rest = item.intervalRest {
+                return "\(r) rounds · \(clock(w)) on / \(clock(rest)) off"
+            }
+            return "\(r) rounds"
+        }
+        let reps = item.low == item.high ? "\(item.high)" : "\(item.low)-\(item.high)"
+        let unit = item.unit == .sec ? " sec" : item.unit == .yd ? " yd" : ""
+        var s = "\(item.sets) × \(reps)\(unit)" + (item.side ? " each side" : "")
+        if item.restSeconds > 0 { s += " · rest \(clock(item.restSeconds))" }
+        return s
+    }
+
+    static func clock(_ seconds: Int) -> String {
+        seconds < 60 ? "\(seconds) sec" : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
