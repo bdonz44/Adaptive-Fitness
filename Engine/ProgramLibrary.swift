@@ -640,7 +640,7 @@ public enum ProgramLibrary {
         details: ["5 min at goal race pace on the treadmill (about 1 km), 2 min walking. Same pace every repeat; when the last one feels steady, add 0.2 mph next time."],
         target: 80...90)
     static let stationCircuit = Cardio(
-        name: "HYROX Stations", rounds: [3, 4, 5], work: nil, rest: nil, minPerRound: 8, unit: .rounds,
+        name: "HYROX Stations", rounds: [3, 4, 5], work: 390, rest: 90, minPerRound: 8, unit: .rounds,
         details: ["One round, no stopping: 2 min battle rope waves (the ski erg), 20 DB thrusters (wall balls), 10 burpees (burpee broad jumps), 20 KB reverse lunges (sandbag lunges), 60 sec farmer hold (the carry). Rest 90 sec between rounds."],
         target: 80...90)
     static let compromisedRun = Cardio(
