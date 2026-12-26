@@ -33,6 +33,9 @@ struct PlanTab: View {
                             linkRow("Smart coaching", detail: smartDetail,
                                     icon: "brain.head.profile")
                         }
+                        NavigationLink { SmartInsightsView() } label: {
+                            linkRow("Smart insights", detail: "Plateaus, best reps, injury warning, jump test", icon: "sparkles")
+                        }
                         NavigationLink { EquipmentView() } label: {
                             linkRow("Equipment", detail: { var g = store.gear; g.hidden = []; return g == .standard }() ? "Standard home gym" : "Your gear",
                                     icon: "dumbbell.fill")

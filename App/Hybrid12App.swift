@@ -75,6 +75,9 @@ struct Hybrid12App: App {
         await store.refreshWhoopSteps(today: whoop.today?.steps) { [whoop] in await whoop.stepDays() }
         await store.refreshSteps { await HealthService.shared.stepDays(since: Date().addingTimeInterval(-30 * 86400)) }
         store.refreshWidget(recovery: whoop.today?.recovery)
+        if store.adaptive.garageWeather, let l = await WeatherService.shared.location() {
+            await store.refreshWeather(latitude: l.coordinate.latitude, longitude: l.coordinate.longitude)
+        }
     }
 
     var body: some Scene {

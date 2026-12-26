@@ -63,6 +63,7 @@ struct TodayView: View {
                     }
                     SmartWarmUpCard(session: session)
                     if store.workoutIsStale { StaleWorkoutCard() }
+                    if !store.draft.hasAnyInput { InjuryWarningCard(); JumpPrompt() }
                     if store.draft.startedAt == nil { WorkoutClock() }
                     NowCard(session: session, openFocus: { showFocus = true })
                     if !timer.isActive { CoachCueCard() }

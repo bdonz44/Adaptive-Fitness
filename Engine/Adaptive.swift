@@ -46,6 +46,14 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
     public var learnMaxHR: Bool
     /// A warm-up list fitted to the day, the time and any sore spot.
     public var smartWarmup: Bool
+    /// A low jump test takes a main set off today.
+    public var jumpReadiness: Bool
+    /// Cold garage: longer warm-up. Hot: shorter finisher (local weather).
+    public var garageWeather: Bool
+    /// Accessories you clearly dislike are swapped for ones you like.
+    public var tasteLearning: Bool
+    /// Plateau detective, injury warnings and tomorrow's recovery forecast.
+    public var smartInsights: Bool
 
     public init(effortProgression: Bool = false, timeBox: Bool = false, reEntry: Bool = false, weeklyReview: Bool = false,
                 nutrition: Bool = false, plateauBreaker: Bool = false, intervalPace: Bool = false,
@@ -53,7 +61,12 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
                 liveAdjust: Bool = false, lockScreenWorkout: Bool = false, weeklyCheckIn: Bool = false,
                 smartRest: Bool = false, loadFinisher: Bool = false, trendVolume: Bool = false,
                 powerPrimer: Bool = false, amrapTopSets: Bool = false, missedRescue: Bool = false,
-                learnMaxHR: Bool = false, smartWarmup: Bool = false) {
+                learnMaxHR: Bool = false, smartWarmup: Bool = false, jumpReadiness: Bool = false,
+                garageWeather: Bool = false, tasteLearning: Bool = false, smartInsights: Bool = false) {
+        self.jumpReadiness = jumpReadiness
+        self.garageWeather = garageWeather
+        self.tasteLearning = tasteLearning
+        self.smartInsights = smartInsights
         self.powerPrimer = powerPrimer
         self.amrapTopSets = amrapTopSets
         self.missedRescue = missedRescue
@@ -102,6 +115,10 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
         missedRescue = try c.decodeIfPresent(Bool.self, forKey: .missedRescue) ?? d.missedRescue
         learnMaxHR = try c.decodeIfPresent(Bool.self, forKey: .learnMaxHR) ?? d.learnMaxHR
         smartWarmup = try c.decodeIfPresent(Bool.self, forKey: .smartWarmup) ?? d.smartWarmup
+        jumpReadiness = try c.decodeIfPresent(Bool.self, forKey: .jumpReadiness) ?? d.jumpReadiness
+        garageWeather = try c.decodeIfPresent(Bool.self, forKey: .garageWeather) ?? d.garageWeather
+        tasteLearning = try c.decodeIfPresent(Bool.self, forKey: .tasteLearning) ?? d.tasteLearning
+        smartInsights = try c.decodeIfPresent(Bool.self, forKey: .smartInsights) ?? d.smartInsights
     }
 
     /// Everything off: the web app's rules exactly.
@@ -113,7 +130,8 @@ public struct AdaptiveSettings: Codable, Equatable, Sendable {
                                                      liveAdjust: true, lockScreenWorkout: true, weeklyCheckIn: true,
                                                      smartRest: true, loadFinisher: true, trendVolume: true,
                                                      powerPrimer: true, amrapTopSets: true, missedRescue: true,
-                                                     learnMaxHR: true, smartWarmup: true)
+                                                     learnMaxHR: true, smartWarmup: true, jumpReadiness: true,
+                                                     garageWeather: true, tasteLearning: true, smartInsights: true)
 }
 
 /// Effort-based progression (RIR) rules.

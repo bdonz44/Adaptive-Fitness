@@ -49,6 +49,7 @@ targets:
         WhoopClientID: $(WHOOP_CLIENT_ID)
         WhoopClientSecret: $(WHOOP_CLIENT_SECRET)
         NSHealthShareUsageDescription: Hybrid 12 reads the calories and protein you log in MyFitnessPal (or another food app) for your nutrition targets, and your VO2 max to chart your fitness.
+        NSLocationWhenInUseUsageDescription: Hybrid 12 checks the temperature where you train so a cold garage gets a longer warm-up and a hot one a shorter finisher. Your location never leaves the phone except as a rounded spot sent to the free Open-Meteo weather service.
         NSHealthUpdateUsageDescription: Hybrid 12 saves each finished session to Health as a workout so it shows in the Fitness app.
     configFiles:
       Debug: Config/App.xcconfig

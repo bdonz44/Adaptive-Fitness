@@ -52,6 +52,19 @@ struct SummaryView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 24)
 
+                if let f = summary.forecast {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "moon.stars.fill").font(.title2).foregroundStyle(look.accent)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Recovery forecast").font(.headline)
+                            Text(f).font(.subheadline).foregroundStyle(look.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .padding(14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lookCard()
+                }
                 SaunaAfterTraining()
 
                 ForEach(summary.milestones) { m in

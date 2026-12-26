@@ -6,6 +6,7 @@ struct ItemCard: View {
     let item: SessionItem
     let session: Session
     @State private var confirmSwap = false
+    @State private var showSwaps = false
 
     var body: some View {
         let suggestion = store.suggestion(for: item, in: session)
@@ -33,17 +34,20 @@ struct ItemCard: View {
                     Text(prescription).font(.subheadline).foregroundStyle(Theme.secondary)
                 }
                 Spacer()
-                if (item.kind == .accessory || item.kind == .engine || item.kind == .finisher) && skipped == nil && !item.isExtra && item.canSwap {
+                if (item.kind == .accessory || item.kind == .engine || item.kind == .finisher
+                    || (item.kind == .main && !store.entry(item.key).hasCompletedWork && item.key == "main"))
+                    && skipped == nil && !item.isExtra && item.canSwap {
                     Button {
-                        if store.entry(item.key).hasCompletedWork { confirmSwap = true } else { store.swap(item) }
+                        if store.entry(item.key).hasCompletedWork { confirmSwap = true } else { swapNow() }
                     } label: {
                         Label("Swap", systemImage: "arrow.triangle.2.circlepath").font(.caption)
                     }
                     .buttonStyle(.bordered)
                     .confirmationDialog("Swap \(item.name)? What you've logged for it today is cleared.",
                                         isPresented: $confirmSwap, titleVisibility: .visible) {
-                        Button("Swap and clear", role: .destructive) { store.swap(item) }
+                        Button("Swap and clear", role: .destructive) { swapNow() }
                     }
+                    .sheet(isPresented: $showSwaps) { SwapSheet(item: item) }
                 }
                 if item.isLift { ExerciseMenu(item: item) }
             }
@@ -114,6 +118,11 @@ struct ItemCard: View {
         guard let w = s.weight else { return s.reason }
         return "Use \(lb(w)) lb. \(s.reason)"
     }
+
+    /// Lifts open the full list of options; conditioning blocks step to the next one.
+    private func swapNow() {
+        if (item.kind == .accessory || item.kind == .main) && item.exerciseID != nil { showSwaps = true } else { store.swap(item) }
+    }
 }
 
 func unitWord(_ unit: ExerciseUnit) -> String {
@@ -138,6 +147,7 @@ func typedNumber(_ text: String) -> Double? {
     guard let d = Double(text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")),
           d.isFinite, d >= 0, d < 10_000 else { return nil }
     return d
+
 }
 
 /// All sets done, Remove a set, Skip exercise.
@@ -173,6 +183,15 @@ struct ExerciseMenu: View {
                 } label: { Label("Skip exercise", systemImage: "forward.end") }
             } else {
                 Button { store.skip(item, reason: nil) } label: { Label("Bring it back", systemImage: "arrow.uturn.backward") }
+            }
+            if item.isLift, let id = item.exerciseID {
+                let rating = store.tasteRating(id)
+                Button { rating == .love ? store.clearTasteRating(id) : store.noteTaste(id, .love) } label: {
+                    Label(rating == .love ? "Loved (tap to clear)" : "Love it", systemImage: rating == .love ? "heart.fill" : "heart")
+                }
+                Button { rating == .dislike ? store.clearTasteRating(id) : store.noteTaste(id, .dislike) } label: {
+                    Label(rating == .dislike ? "Not for me (tap to clear)" : "Not for me", systemImage: "hand.thumbsdown")
+                }
             }
             if item.isLift, item.exerciseID != nil, !e.hasCompletedWork {
                 Button(role: .destructive) { confirmNever = true } label: {

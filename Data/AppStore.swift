@@ -45,6 +45,8 @@ struct FinishSummary: Identifiable {
     var trace: [Int]? = nil
     /// "~420 kcal" burned.
     var caloriesText: String? = nil
+    /// "Tomorrow's recovery: about 58% (yellow)."
+    var forecast: String? = nil
 }
 
 /// One row in "Recent sessions".
@@ -334,6 +336,7 @@ final class AppStore {
         if let custom = draft.custom {
             var s = SessionBuilder.buildCustom(custom, week: program.programWeek, readiness: draft.readiness, catalog: catalog)
             SessionBuilder.appendExtras(&s, context: draft.context(for: program), catalog: catalog)
+            SwapOptions.apply(draft.swaps, to: &s, catalog: catalog)
             return s
         }
         var context = draft.context(for: program)
@@ -351,7 +354,9 @@ final class AppStore {
         let planned = built
         if adaptive.muscleBalance { MuscleBalance.boost(&built, weekSets: setsBeforeToday(), catalog: catalog) }
         let loggedKeys = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
+        if adaptive.tasteLearning { Taste.apply(tasteScores, to: &built, keep: loggedKeys.union(draft.swaps.keys), gear: gear, catalog: catalog) }
         CheckIn.apply(weekAdjust, to: &built, keep: loggedKeys)
+        if adaptive.jumpReadiness, let j = jumpCall { JumpReadiness.apply(j.call, to: &built, keep: loggedKeys) }
         if adaptive.trendVolume { TrendVolume.apply(trendCall, to: &built, keep: loggedKeys) }
         if adaptive.loadFinisher, let l = liveLoad, l.start == draft.startedAt {
             SessionLoad.sizeFinisher(&built, load: l.load, target: SessionLoad.target(recovery: recoveryToday), keep: loggedKeys)
@@ -368,6 +373,7 @@ final class AppStore {
             PowerPrimer.add(&built, state: program, catalog: catalog)
             PowerPrimer.speedCue(&built)
         }
+        if let w = weatherAdvice { GarageWeather.apply(w, to: &built, keep: loggedKeys) }
         if adaptive.amrapTopSets && !easing { Amrap.mark(&built) }
         if let r = draft.rescues, !r.isEmpty, !easing { Rescue.add(&built, r, catalog: catalog) }
         SessionOrder.powerFirst(&built, catalog: catalog)
@@ -766,6 +772,7 @@ final class AppStore {
     /// Sets readiness from WHOOP recovery, unless it was picked by hand today
     /// or the session has already started.
     func applyWhoop(_ t: WhoopToday?) {
+        if let t { recordStrain(t) }
         if let t, WhoopReadiness.isCurrent(t, now: Date()) {
             recoveryToday = t.recovery
             pickDayForRecovery()
@@ -912,6 +919,7 @@ final class AppStore {
 
     func skip(_ item: SessionItem, reason: String?) {
         draft.skip(key: item.key, reason: reason)
+        if reason == "Other", item.kind == .accessory, let id = item.exerciseID { noteTaste(id, .skipped) }
         if coachCue?.key == item.key { coachCue = nil }
         saveDraft()
     }
@@ -1176,13 +1184,14 @@ final class AppStore {
 
         refreshWidget()
         let newMilestones = takeNewMilestones()
+        let forecast = forecastTomorrow(sessionStrain: savedHeart?.strain, now: now)
         return FinishSummary(title: s.title, changes: result.changes, cardioMinutes: result.cardioMinutes,
                              weekMessage: advance.message, minutes: workout?.minutes, setsDone: stats.setsDone,
                              volume: sessionPounds, records: records, weekDone: program.doneCount, undoState: undo,
                              startedAt: started, finishedAt: now, heart: heartSummary, milestones: newMilestones,
                              paceNotes: paceNotes, recovery: SessionHeart.read(savedEntries)?.recovery,
                              lastPounds: lastSame, trace: SessionHeart.read(savedEntries)?.trace,
-                             caloriesText: SessionHeart.read(savedEntries)?.caloriesText)
+                             caloriesText: SessionHeart.read(savedEntries)?.caloriesText, forecast: forecast)
     }
 
     /// Skip marks a slot done with no log.
@@ -1694,6 +1703,7 @@ extension AppStore {
             soreSpots.removeAll { $0.area == area }
         } else {
             soreSpots.append(SoreSpot(area: area, since: Date()))
+            noteSoreReport(area)
             coachNotes = CoachMemory.adding("\(area.name) sore (from \(Date().formatted(.dateTime.month(.abbreviated).day())))",
                                             to: coachNotes, date: Date())
         }
@@ -2191,6 +2201,8 @@ extension AppStore {
         if !soreSpots.isEmpty { out.append("Training around: " + soreSpots.map { $0.area.name.lowercased() }.joined(separator: ", ") + ".") }
         if weekAdjust != .normal { out.append("Weekly check-in: " + weekAdjust.headline) }
         out += painNotes + balanceNotes + loadNotes + todayChanges
+        if adaptive.jumpReadiness, let j = jumpCall, j.call != .normal { out.append("Jump test: " + j.text) }
+        if let w = weatherAdvice { out += w.lines }
         let trims = session.trims
         if !trims.isEmpty { out.append("Time today: " + trims.joined(separator: ", ") + " cut to fit.") }
         return out
@@ -2485,5 +2497,257 @@ extension AppStore {
         var g = gear
         g.hidden.remove(id)
         gear = g
+    }
+}
+
+// MARK: - Smart features (Dec 26): plateaus, rep ranges, jump test, garage weather, injury watch,
+// recovery forecast, taste, swap options. All saved on this phone (UserDefaults).
+
+struct SavedWeather: Codable, Equatable {
+    var tempF: Double
+    var humidity: Double
+    var date: Date
+}
+
+struct TasteRecord: Codable, Equatable {
+    var id: String
+    var event: Taste.Event
+    var date: Date
+}
+
+struct SoreReport: Codable, Equatable {
+    var area: BodyArea
+    var date: Date
+}
+
+extension AppStore {
+    // MARK: Plateau detective
+
+    /// Lifts that have stopped moving, with the likely reasons.
+    var plateaus: [PlateauDetective.Diagnosis] {
+        guard adaptive.smartInsights else { return [] }
+        let recent = whoopDays.filter { $0.date >= Date().addingTimeInterval(-14 * 86400) }
+        let sleeps = recent.compactMap(\.sleepHours), recs = recent.compactMap(\.recovery)
+        let sleep = sleeps.isEmpty ? nil : sleeps.reduce(0, +) / Double(sleeps.count)
+        let rec = recs.isEmpty ? nil : Double(recs.reduce(0, +)) / Double(recs.count)
+        var gap: Double? = nil
+        if let m = Nutrition.maintenance(weighIns: weighIns, food: allFood, now: Date()) {
+            let from = Calendar.current.startOfDay(for: Date().addingTimeInterval(-14 * 86400))
+            var byDay: [Date: Int] = [:]
+            for f in allFood where f.date >= from { byDay[Calendar.current.startOfDay(for: f.date), default: 0] += f.calories }
+            if byDay.count >= 5 { gap = Double(byDay.values.reduce(0, +)) / Double(byDay.count) - Double(m.calories) }
+        }
+        let sets = muscleSets()
+        return lifts.values.compactMap { r in
+            guard let ex = catalog.exercise(r.exerciseID), ex.unit == .reps, ex.eq != .bw else { return nil }
+            let m = SwapOptions.mainMuscle(ex)
+            return PlateauDetective.diagnose(r, name: ex.name, context: .init(sleepHours: sleep, recovery: rec, calorieGap: gap,
+                                                                             weeklySets: m.flatMap { sets[$0] }, muscle: m))
+        }.sorted { $0.name < $1.name }
+    }
+
+    /// "Reset 10%": the working weight drops and builds back up.
+    func applyPlateauReset(_ exerciseID: String, fraction: Double) {
+        guard var r = lifts[exerciseID], let w = r.workingWeight else { return }
+        r.workingWeight = PlateauDetective.reset(w, by: fraction)
+        r.fails = 0
+        r.note = "Reset \(Int(fraction * 100))% to break the plateau. Build back up."
+        saveLift(exerciseID, r)
+        lifts[exerciseID] = r
+    }
+
+    // MARK: What works for you (rep ranges)
+
+    var repRangeFindings: [WhatWorks.Finding] {
+        WhatWorks.findings(Array(lifts.values)) { [catalog] id in catalog.exercise(id)?.name ?? id }
+    }
+
+    // MARK: Jump readiness
+
+    var jumpTests: [JumpTest] {
+        get { access(keyPath: \.jumpTests); return Self.loadSmart([JumpTest].self, key: "jump.tests") ?? [] }
+        set { withMutation(keyPath: \.jumpTests) { Self.storeSmart(Array(newValue.suffix(60)), key: "jump.tests") } }
+    }
+
+    /// Today's test, if taken.
+    var jumpToday: JumpTest? { jumpTests.last.flatMap { Calendar.current.isDateInToday($0.date) ? $0 : nil } }
+
+    /// The call for today's test against the earlier ones.
+    var jumpCall: (call: JumpReadiness.Call, ratio: Double?, text: String)? {
+        guard let t = jumpToday else { return nil }
+        return JumpReadiness.call(t.inches, history: jumpTests.filter { !Calendar.current.isDateInToday($0.date) })
+    }
+
+    func saveJump(inches: Double, at date: Date = Date()) {
+        guard inches.isFinite, inches > 1, inches < 60 else { return }
+        var all = jumpTests.filter { !Calendar.current.isDate($0.date, inSameDayAs: date) }
+        all.append(JumpTest(date: date, inches: inches))
+        jumpTests = all.sorted { $0.date < $1.date }
+    }
+
+    // MARK: Garage weather
+
+    var weather: SavedWeather? {
+        get { access(keyPath: \.weather); return Self.loadSmart(SavedWeather.self, key: "weather.now") }
+        set { withMutation(keyPath: \.weather) { if let v = newValue { Self.storeSmart(v, key: "weather.now") } } }
+    }
+
+    /// Advice from weather fetched in the last 3 hours.
+    var weatherAdvice: GarageWeather.Advice? {
+        guard adaptive.garageWeather, let w = weather, Date().timeIntervalSince(w.date) < 3 * 3600 else { return nil }
+        let a = GarageWeather.advice(tempF: w.tempF, humidity: w.humidity)
+        return a.lines.isEmpty ? nil : a
+    }
+
+    /// Fetches the current temperature (Open-Meteo, free, no account) at most every 30 minutes.
+    func refreshWeather(latitude: Double, longitude: Double) async {
+        if let w = weather, Date().timeIntervalSince(w.date) < 1800 { return }
+        guard let url = GarageWeather.url(latitude: latitude, longitude: longitude),
+              let (data, _) = try? await URLSession.shared.data(from: url),
+              let now = GarageWeather.parse(data) else { return }
+        weather = SavedWeather(tempF: now.tempF, humidity: now.humidity, date: Date())
+    }
+
+    // MARK: Injury early warning
+
+    var soreReports: [SoreReport] {
+        get { access(keyPath: \.soreReports); return Self.loadSmart([SoreReport].self, key: "pain.history") ?? [] }
+        set { withMutation(keyPath: \.soreReports) { Self.storeSmart(Array(newValue.suffix(100)), key: "pain.history") } }
+    }
+
+    func noteSoreReport(_ area: BodyArea) { soreReports = soreReports + [SoreReport(area: area, date: Date())] }
+
+    var injuryWarnings: [InjuryWatch.Warning] {
+        guard adaptive.smartInsights else { return [] }
+        let cutoff = Date().addingTimeInterval(-29 * 86400)
+        let stored = (try? context.fetch(FetchDescriptor<StoredLog>(predicate: #Predicate { $0.date >= cutoff }))) ?? []
+        let days: [InjuryWatch.Day] = stored.compactMap { log in
+            guard let entries = Self.decode([String: LoggedItem].self, log.entries) else { return nil }
+            var sets: [String: Int] = [:]
+            for (k, e) in entries where !k.hasPrefix("_") && e.skipped == nil {
+                guard let id = e.exerciseID else { continue }
+                sets[id, default: 0] += e.sets.filter(\.isDone).count
+            }
+            return InjuryWatch.Day(date: log.date, sets: sets)
+        }
+        return InjuryWatch.warnings(days, soreReports: soreReports.map { ($0.area, $0.date) }, now: Date(), catalog: catalog)
+    }
+
+    // MARK: Recovery forecast
+
+    /// WHOOP day strain by day ("2026-12-26"), recorded as it comes in.
+    var strainByDay: [String: Double] {
+        get { access(keyPath: \.strainByDay); return Self.loadSmart([String: Double].self, key: "whoop.strainByDay") ?? [:] }
+        set { withMutation(keyPath: \.strainByDay) { Self.storeSmart(newValue, key: "whoop.strainByDay") } }
+    }
+
+    /// Forecasts made at Finish, keyed by the day they were for.
+    var forecastsMade: [String: Int] {
+        get { access(keyPath: \.forecastsMade); return Self.loadSmart([String: Int].self, key: "forecast.made") ?? [:] }
+        set { withMutation(keyPath: \.forecastsMade) { Self.storeSmart(newValue, key: "forecast.made") } }
+    }
+
+    static func smartDayKey(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    func recordStrain(_ t: WhoopToday) {
+        guard let s = t.strain, s.isFinite, s >= 0, s <= 21 else { return }
+        var all = strainByDay
+        all[Self.smartDayKey(t.cycleStart ?? Date())] = s
+        if all.count > 120 { for k in all.keys.sorted().prefix(all.count - 120) { all[k] = nil } }
+        strainByDay = all
+    }
+
+    var forecastModel: RecoveryForecast.Model {
+        var recByDay: [String: Int] = [:]
+        for d in whoopDays { if let r = d.recovery { recByDay[Self.smartDayKey(d.date)] = r } }
+        let pairs: [RecoveryForecast.Pair] = strainByDay.compactMap { k, s in
+            guard let date = Self.smartDate(k), let next = Calendar.current.date(byAdding: .day, value: 1, to: date),
+                  let r = recByDay[Self.smartDayKey(next)] else { return nil }
+            return RecoveryForecast.Pair(strain: s, nextRecovery: r)
+        }
+        let recs = whoopDays.suffix(14).compactMap(\.recovery)
+        return RecoveryForecast.model(pairs, baseline: recs.isEmpty ? nil : Double(recs.reduce(0, +)) / Double(recs.count))
+    }
+
+    static func smartDate(_ key: String) -> Date? {
+        let p = key.split(separator: "-").compactMap { Int($0) }
+        guard p.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+    }
+
+    /// Tomorrow's recovery after today's training (saved so its accuracy can be checked).
+    func forecastTomorrow(sessionStrain: Double?, now: Date = Date()) -> String? {
+        guard adaptive.smartInsights else { return nil }
+        let today = strainByDay[Self.smartDayKey(now)] ?? 0
+        let load = liveLoad.map { RecoveryForecast.strain(fromLoad: $0.load) }
+        let strain = max(today, sessionStrain ?? load ?? 0, 6)
+        let r = RecoveryForecast.predict(strain: strain, model: forecastModel)
+        if let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: now) {
+            var made = forecastsMade
+            made[Self.smartDayKey(tomorrow)] = r
+            if made.count > 60 { for k in made.keys.sorted().prefix(made.count - 60) { made[k] = nil } }
+            forecastsMade = made
+        }
+        return RecoveryForecast.line(r) + (forecastModel.learned ? " Learned from your own days." : " Gets smarter as WHOOP data comes in.")
+    }
+
+    /// "Forecasts have been within 6 points on average (9 days)."
+    var forecastAccuracyText: String? {
+        var recByDay: [String: Int] = [:]
+        for d in whoopDays { if let r = d.recovery { recByDay[Self.smartDayKey(d.date)] = r } }
+        let pairs = forecastsMade.compactMap { k, p in recByDay[k].map { (predicted: p, actual: $0) } }
+        guard pairs.count >= 3, let miss = RecoveryForecast.accuracy(pairs) else { return nil }
+        return String(format: "Recovery forecasts have been within %.0f points on average (%d days).", miss, pairs.count)
+    }
+
+    // MARK: Taste
+
+    var tasteRecords: [TasteRecord] {
+        get { access(keyPath: \.tasteRecords); return Self.loadSmart([TasteRecord].self, key: "taste.events") ?? [] }
+        set { withMutation(keyPath: \.tasteRecords) { Self.storeSmart(Array(newValue.suffix(400)), key: "taste.events") } }
+    }
+
+    var tasteScores: [String: Double] { Taste.scores(tasteRecords.map { ($0.id, $0.event) }) }
+
+    func noteTaste(_ id: String, _ event: Taste.Event) {
+        var all = tasteRecords
+        // Love and dislike replace each other.
+        if event == .love || event == .dislike { all.removeAll { $0.id == id && ($0.event == .love || $0.event == .dislike) } }
+        all.append(TasteRecord(id: id, event: event, date: Date()))
+        tasteRecords = all
+    }
+
+    func tasteRating(_ id: String) -> Taste.Event? {
+        tasteRecords.last { $0.id == id && ($0.event == .love || $0.event == .dislike) }?.event
+    }
+
+    func clearTasteRating(_ id: String) {
+        tasteRecords = tasteRecords.filter { !($0.id == id && ($0.event == .love || $0.event == .dislike)) }
+    }
+
+    // MARK: Swap options
+
+    func swapGroups(for item: SessionItem) -> [SwapOptions.Group] {
+        SwapOptions.groups(for: item, in: session, gear: gear, sore: Set(soreSpots.map(\.area)), taste: tasteScores, catalog: catalog)
+    }
+
+    /// Swap to a picked exercise; remembered as a taste signal.
+    func swap(_ item: SessionItem, to exerciseID: String) {
+        if let old = item.exerciseID { noteTaste(old, .swappedAway) }
+        noteTaste(exerciseID, .swappedTo)
+        draftSwap(item.key, to: exerciseID)
+    }
+
+    // MARK: Saved values
+
+    fileprivate static func loadSmart<T: Decodable>(_ type: T.Type, key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { SafeJSON.decode(type, $0) }
+    }
+
+    fileprivate static func storeSmart<T: Encodable>(_ value: T, key: String) {
+        if let d = SafeJSON.encode(value) { UserDefaults.standard.set(d, forKey: key) }
     }
 }
