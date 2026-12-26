@@ -19,16 +19,7 @@ struct AddExerciseSheet: View {
             store.gear.has(e) && !inSession.contains(e.id) && (query.isEmpty || e.name.lowercased().contains(query)
                                           || e.category.lowercased().contains(query))
         }
-        var result: [(String, [Exercise])] = []
-        let mains = store.catalog.mainLifts.filter(keep)
-        if !mains.isEmpty { result.append(("Main lifts", mains)) }
-        var order: [String] = []
-        for e in store.catalog.accessories where !order.contains(e.category) { order.append(e.category) }
-        for category in order {
-            let list = store.catalog.accessories(in: category).filter(keep).sorted { $0.name < $1.name }
-            if !list.isEmpty { result.append((Self.title(category), list)) }
-        }
-        return result
+        return ExerciseGroups.groups(store.catalog, keep: keep)
     }
 
     var body: some View {
@@ -80,6 +71,12 @@ struct AddExerciseSheet: View {
                             .accessibilityAddTraits(order == nil ? [] : .isSelected)
                             HowToButton(exerciseID: e.id).buttonStyle(.borderless)
                             }
+                            .swipeActions {
+                                Button("Never use", role: .destructive) {
+                                    picked.removeAll { $0 == e.id }
+                                    store.hideExercise(e.id)
+                                }
+                            }
                         }
                     }
                 }
@@ -120,7 +117,7 @@ struct AddExerciseSheet: View {
                         "main": "Big lifts", "power": "Cleans and snatches", "trx": "TRX", "pull": "Pull-up bar",
                         "squatvar": "Squat variations", "benchvar": "Bench variations", "dlvar": "Deadlift variations",
                         "olyvar": "Olympic pulls", "hold": "Holds (no room needed)", "landmine": "Landmine",
-                        "lats": "Lats", "ropes": "Battle ropes"]
+                        "lats": "Lats", "ropes": "Battle ropes", "jumps": "Jumps", "calves": "Calves and shins"]
 
     /// "bicep" -> "Biceps"; unknown "rearDelt" -> "Rear Delt"
     static func title(_ category: String) -> String {

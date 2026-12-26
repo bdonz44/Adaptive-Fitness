@@ -95,7 +95,7 @@ struct EquipmentView: View {
                 }
 
                 if store.gear != .standard {
-                    Button("Back to the standard home gym") { store.gear = .standard }
+                    Button("Back to the standard home gym") { var g = GearProfile.standard; g.hidden = store.gear.hidden; store.gear = g }
                         .font(.footnote).frame(maxWidth: .infinity)
                 }
             }

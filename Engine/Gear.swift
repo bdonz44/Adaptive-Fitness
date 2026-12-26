@@ -23,6 +23,9 @@ public struct GearProfile: Codable, Equatable, Sendable {
     public var carrySpace: Bool
     /// Too low to press or throw a barbell overhead standing (most garages under about 8 ft).
     public var lowCeiling: Bool = false
+    /// Exercises you never want ("Never use"): treated like gear you don't own, so plans swap them out
+    /// and they leave every list. Bring one back from Plan > Exercise library.
+    public var hidden: Set<String> = []
 
     public init(barbell: Bool = true, barbellMax: Double? = nil, smallestPlate: Double = 2.5,
                 dumbbells: [Double] = [5, 10, 15, 20, 25, 30, 35], kettlebells: [Double] = [20, 35, 50],
@@ -53,6 +56,7 @@ public struct GearProfile: Codable, Equatable, Sendable {
         landmine = try c.decodeIfPresent(Bool.self, forKey: .landmine) ?? d.landmine
         carrySpace = try c.decodeIfPresent(Bool.self, forKey: .carrySpace) ?? d.carrySpace
         lowCeiling = try c.decodeIfPresent(Bool.self, forKey: .lowCeiling) ?? d.lowCeiling
+        hidden = (try? c.decodeIfPresent(Set<String>.self, forKey: .hidden)) ?? []
     }
 
     public static let standard = GearProfile()
@@ -94,7 +98,12 @@ public struct GearProfile: Codable, Equatable, Sendable {
     public static let benchExercises: Set<String> = [
         "bench", "incline", "dbincline", "dbfly", "skull", "inclinecurl", "dbpress", "csrow", "dbrow",
         "hipthrust", "bulgarian", "stepup", "copenhagen", "arnold", "pausebench", "cgbench",
+        "dbbench", "dbsqueeze", "declinepu", "inclineyraise", "spidercurl", "tatepress", "benchdip", "dbcgpress",
+        "sealrow", "dragonflag",
     ]
+
+    /// Moves done hanging from the pull-up bar (outside the "pull" category).
+    public static let barExercises: Set<String> = ["hangingkr", "toestobar", "deadhang"]
 
     /// Landmine lifts: their weight is the plates on the bar end (the bar isn't counted).
     public static func isLandmine(_ id: String?) -> Bool { id?.hasPrefix("lm") ?? false }
@@ -108,10 +117,13 @@ public struct GearProfile: Codable, Equatable, Sendable {
     /// Standing overhead lifts that need ceiling room. Seated presses and the angled landmine are fine.
     public static let overheadIDs: Set<String> = [
         "ohp", "pushpress", "thruster", "squatpress", "kbcp", "powersnatch", "hangsnatch", "dbsnatch", "kbsnatch",
+        "manmaker", "devilpress",
     ]
 
     public func has(_ ex: Exercise) -> Bool {
+        if hidden.contains(ex.id) { return false }
         if ex.unit == .yd && !carrySpace { return false }
+        if Self.barExercises.contains(ex.id) && !pullupBar { return false }
         if lowCeiling && Self.overheadIDs.contains(ex.id) { return false }
         if Self.isLandmine(ex.id) { return landmine && barbell }
         if ex.category == "ropes" { return ropes }

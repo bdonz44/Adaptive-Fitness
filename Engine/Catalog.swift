@@ -106,12 +106,28 @@ public struct Catalog: Sendable {
     /// its core picks), but Swap on a core exercise walks through them too.
     public static let absCategory = "abs"
 
+    /// Library additions live in their own categories ("chestx"...) so the plans' position-based
+    /// rotation never changes; everywhere else they count as their family ("chest").
+    public static let families: [String: String] = [
+        "chestx": "chest", "deltx": "delt", "bicepx": "bicep", "tricepx": "tricep", "rowx": "row",
+        "quadx": "quad", "hingex": "hinge", "absx": "abs", "holdx": "hold", "jumpsx": "jumps",
+        "fullx": "full", "powerx": "power",
+    ]
+    /// "chestx" -> "chest"; other categories are their own family.
+    public static func family(_ category: String) -> String { families[category] ?? category }
+
+    /// Every category in a family, base first.
+    public func categories(inFamily family: String) -> [String] {
+        [family] + Catalog.families.filter { $0.value == family }.map(\.key).sorted()
+    }
+
     /// What Swap cycles through for an exercise in this category.
     public func swapChoices(for category: String) -> [Exercise] {
-        if category == "core" || category == Catalog.absCategory {
-            return accessories(in: "core") + accessories(in: Catalog.absCategory)
+        let fam = Catalog.family(category)
+        if fam == "core" || fam == Catalog.absCategory {
+            return (categories(inFamily: "core") + categories(inFamily: Catalog.absCategory)).flatMap { accessories(in: $0) }
         }
-        return accessories(in: category)
+        return categories(inFamily: fam).flatMap { accessories(in: $0) }
     }
 
     public func finishers(for slot: Slot) -> [Finisher] {

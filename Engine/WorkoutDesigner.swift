@@ -83,7 +83,7 @@ public enum WorkoutDesigner {
 
     /// Big lifts first, small ones last.
     static func rank(_ category: String) -> Int {
-        switch category {
+        switch Catalog.family(category) {
         case "main": return 0
         case "squatvar", "benchvar", "dlvar", "olyvar", "power": return 1
         case "landmine", "row", "pull", "lats", "quad", "hinge", "chest": return 2
@@ -151,11 +151,11 @@ public enum WorkoutDesigner {
             for (ti, m) in targets.enumerated() {
                 let candidates = pool.filter { ex in
                     !used.contains(ex.id) && (MuscleMap.work(ex)[m] ?? 0) >= 0.75
-                        && (r.goal != .burn || burnCategories.contains(ex.category) || ex.eq == .kb || ex.unit == .sec || r.focus != .conditioning)
+                        && (r.goal != .burn || burnCategories.contains(Catalog.family(ex.category)) || ex.eq == .kb || ex.unit == .sec || r.focus != .conditioning)
                 }
                 .sorted { a, b in
                     let ra = rank(a.category), rb = rank(b.category)
-                    if r.goal == .burn { return (burnCategories.contains(a.category) ? 0 : 1, a.id) < (burnCategories.contains(b.category) ? 0 : 1, b.id) }
+                    if r.goal == .burn { return (burnCategories.contains(Catalog.family(a.category)) ? 0 : 1, a.id) < (burnCategories.contains(Catalog.family(b.category)) ? 0 : 1, b.id) }
                     return ra != rb ? ra < rb : a.id < b.id
                 }
                 guard !candidates.isEmpty else { continue }

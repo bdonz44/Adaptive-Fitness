@@ -291,16 +291,7 @@ struct ExercisePicker: View {
         func keep(_ e: Exercise) -> Bool {
             store.gear.has(e) && !exclude.contains(e.id) && (q.isEmpty || e.name.lowercased().contains(q))
         }
-        var out: [(String, [Exercise])] = []
-        let mains = store.catalog.mainLifts.filter(keep)
-        if !mains.isEmpty { out.append(("Main lifts", mains)) }
-        var order: [String] = []
-        for e in store.catalog.accessories where !order.contains(e.category) { order.append(e.category) }
-        for c in order {
-            let list = store.catalog.accessories(in: c).filter(keep).sorted { $0.name < $1.name }
-            if !list.isEmpty { out.append((AddExerciseSheet.title(c), list)) }
-        }
-        return out
+        return ExerciseGroups.groups(store.catalog, keep: keep)
     }
 
     var body: some View {
@@ -319,6 +310,12 @@ struct ExercisePicker: View {
                                         Text("\(n + 1)").font(.caption.weight(.heavy)).foregroundStyle(Theme.onAccent)
                                             .frame(width: 24, height: 24).background(Theme.accent, in: Circle())
                                     }
+                                }
+                            }
+                            .swipeActions {
+                                Button("Never use", role: .destructive) {
+                                    chosen.removeAll { $0 == ex.id }
+                                    store.hideExercise(ex.id)
                                 }
                             }
                         }

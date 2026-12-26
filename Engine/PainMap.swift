@@ -28,7 +28,7 @@ public enum PainMap {
     /// Areas a lift loads. Specific lifts first, then the category.
     public static func loads(_ ex: Exercise) -> Set<BodyArea> {
         if let s = byID[ex.id] { return s }
-        return byCategory[ex.category] ?? []
+        return byCategory[ex.category] ?? byCategory[Catalog.family(ex.category)] ?? []
     }
 
     static let byID: [String: Set<BodyArea>] = [
@@ -70,6 +70,17 @@ public enum PainMap {
         "ropecircles": [.shoulder],
         "powerclean": [.wrist, .shoulder, .elbow, .lowerBack, .knee], "hangclean": [.wrist, .shoulder, .elbow, .lowerBack],
         "powersnatch": [.wrist, .shoulder, .lowerBack, .knee], "hangsnatch": [.wrist, .shoulder, .lowerBack],
+        "archerpu": [.shoulder, .wrist, .elbow], "declinepu": [.shoulder, .wrist], "pikepu": [.shoulder, .wrist],
+        "kbhalo": [.shoulder], "zpress": [.shoulder, .elbow], "reversecurl": [.wrist, .elbow], "benchdip": [.shoulder, .elbow],
+        "tatepress": [.elbow], "yatesrow": [.lowerBack, .elbow], "kbhighpull": [.shoulder, .lowerBack],
+        "heelgoblet": [.knee], "dbfrontsq": [.knee, .hip], "skatersq": [.knee], "cossack": [.knee, .hip, .ankle],
+        "laterallunge": [.knee, .hip], "wallsit": [.knee], "bbbridge": [.hip], "kbsumodl": [.lowerBack, .hip],
+        "slbridge": [.hip], "nordic": [.knee], "bstancerdl": [.lowerBack, .hip],
+        "hangingkr": [.shoulder], "toestobar": [.shoulder, .lowerBack], "plankpull": [.shoulder, .wrist],
+        "dragonflag": [.lowerBack, .shoulder], "kbarmbar": [.shoulder], "deadhang": [.shoulder, .wrist],
+        "broadjump": [.knee, .ankle, .hip], "tuckjump": [.knee, .ankle], "lateralbound": [.knee, .ankle, .hip],
+        "manmaker": [.shoulder, .wrist, .lowerBack], "devilpress": [.shoulder, .wrist, .lowerBack], "sprawl": [.wrist, .hip],
+        "lmsplitjerk": [.shoulder, .knee], "calfraise": [.ankle], "tibraise": [.ankle],
     ]
 
     static let byCategory: [String: Set<BodyArea>] = [
@@ -77,7 +88,7 @@ public enum PainMap {
         "delt": [.shoulder], "chest": [.shoulder, .elbow], "bicep": [.elbow, .wrist], "tricep": [.elbow],
         "row": [.elbow], "full": [.shoulder, .knee, .wrist], "power": [.wrist, .shoulder, .elbow, .lowerBack, .knee],
         "pull": [.shoulder, .elbow], "core": [], "abs": [], "trx": [.shoulder], "jumps": [.knee, .ankle, .hip],
-        "hold": [.wrist], "landmine": [.shoulder], "lats": [.shoulder, .elbow], "ropes": [.shoulder, .elbow],
+        "hold": [.wrist], "landmine": [.shoulder], "lats": [.shoulder, .elbow], "ropes": [.shoulder, .elbow], "calves": [.ankle],
     ]
 
     /// Swaps today's lifts that load a sore area for ones that don't (and that your gear allows);

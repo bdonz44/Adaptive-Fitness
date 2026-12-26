@@ -46,6 +46,14 @@ public enum MuscleMap {
         "pausesquat": [.quads: 1, .glutes: 0.5, .core: 0.5], "pausebench": [.chest: 1, .triceps: 0.5, .shoulders: 0.5],
         "cgbench": [.triceps: 1, .chest: 0.5], "deficitdl": [.hamstrings: 1, .glutes: 1, .back: 0.5],
         "cleanpull": [.glutes: 1, .hamstrings: 0.5, .back: 1],
+        "kbhighpull": [.back: 1, .shoulders: 0.5, .glutes: 0.5], "reardeltrow": [.shoulders: 1, .back: 0.5],
+        "pikepu": [.shoulders: 1, .triceps: 0.5], "zpress": [.shoulders: 1, .triceps: 0.5, .core: 0.5],
+        "kbhalo": [.shoulders: 1, .core: 0.5], "benchdip": [.triceps: 1, .chest: 0.5],
+        "bbbridge": [.glutes: 1, .hamstrings: 0.5], "slbridge": [.glutes: 1, .hamstrings: 0.5],
+        "kbsumodl": [.glutes: 1, .hamstrings: 0.5, .quads: 0.5], "nordic": [.hamstrings: 1],
+        "hangingkr": [.core: 1, .lats: 0.5], "toestobar": [.core: 1, .lats: 0.5], "deadhang": [.lats: 0.5, .core: 0.5],
+        "manmaker": [.shoulders: 1, .back: 0.5, .chest: 0.5, .quads: 0.5], "devilpress": [.shoulders: 0.5, .glutes: 0.5, .chest: 0.5],
+        "lmsplitjerk": [.shoulders: 1, .quads: 0.5], "wallsit": [.quads: 1],
     ]
 
     static let byCategory: [String: Work] = [
@@ -54,10 +62,12 @@ public enum MuscleMap {
         "core": [.core: 1], "abs": [.core: 1], "full": [.quads: 0.5, .shoulders: 0.5], "trx": [.core: 1],
         "power": [.glutes: 1], "pull": [.lats: 1, .biceps: 0.5],
         "lats": [.lats: 1, .back: 0.5], "landmine": [.core: 0.5], "ropes": [.shoulders: 0.5, .core: 0.5], "hold": [.core: 1], "jumps": [.quads: 0.5, .glutes: 0.5],
+        // No calves muscle in the tracker: lower-leg work counts a little toward legs.
+        "calves": [.quads: 0.25],
     ]
 
     public static func work(_ ex: Exercise) -> [Muscle: Double] {
-        byExercise[ex.id] ?? byCategory[ex.category] ?? [:]
+        byExercise[ex.id] ?? byCategory[ex.category] ?? byCategory[Catalog.family(ex.category)] ?? [:]
     }
 
     /// Hard sets per muscle from (exercise id, finished sets) pairs.

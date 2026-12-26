@@ -2198,7 +2198,9 @@ extension AppStore {
 
     /// The answers in "Set up your gym" become the gear profile.
     func applySetup(_ setup: GymSetup) {
+        let keepHidden = gear.hidden
         gear = setup.profile
+        gear.hidden = keepHidden
         UserDefaults.standard.set(true, forKey: "gym.setupDone")
     }
 
@@ -2466,5 +2468,22 @@ extension AppStore {
         }
         save()
         load()
+    }
+}
+
+// MARK: - Exercise library: never use (Dec 26)
+
+extension AppStore {
+    /// Takes an exercise out of plans (stand-ins take its place), swaps, the designer and every list.
+    func hideExercise(_ id: String) {
+        var g = gear
+        g.hidden.insert(id)
+        gear = g
+    }
+
+    func unhideExercise(_ id: String) {
+        var g = gear
+        g.hidden.remove(id)
+        gear = g
     }
 }

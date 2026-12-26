@@ -13,7 +13,7 @@ public enum PowerPrimer {
     public static func add(_ s: inout Session, state: ProgramState, catalog: Catalog = .bundled) -> Bool {
         let legDays = Array(state.lower.prefix(2))
         guard legDays.contains(s.slot), !s.isLightDay, s.items.contains(where: \.isLift),
-              !s.items.contains(where: { ["power", "jumps", "olyvar"].contains(catalog.exercise($0.exerciseID ?? "")?.category ?? "") })
+              !s.items.contains(where: { ["power", "jumps", "olyvar"].contains(Catalog.family(catalog.exercise($0.exerciseID ?? "")?.category ?? "")) })
         else { return false }
         let pick: (id: String, sets: Int, reps: Int)
         switch s.week.phase {
@@ -50,7 +50,7 @@ public enum SessionOrder {
     @discardableResult
     public static func powerFirst(_ s: inout Session, catalog: Catalog = .bundled) -> Bool {
         guard let xi = s.blocks.firstIndex(where: { $0.kind == .extras }) else { return false }
-        let fast = s.blocks[xi].items.filter { ["power", "jumps", "olyvar"].contains(catalog.exercise($0.exerciseID ?? "")?.category ?? "") }
+        let fast = s.blocks[xi].items.filter { ["power", "jumps", "olyvar"].contains(Catalog.family(catalog.exercise($0.exerciseID ?? "")?.category ?? "")) }
         guard !fast.isEmpty else { return false }
         s.blocks[xi].items.removeAll { item in fast.contains { $0.key == item.key } }
         if s.blocks[xi].items.isEmpty { s.blocks.remove(at: xi) }

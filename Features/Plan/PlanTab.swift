@@ -34,8 +34,13 @@ struct PlanTab: View {
                                     icon: "brain.head.profile")
                         }
                         NavigationLink { EquipmentView() } label: {
-                            linkRow("Equipment", detail: store.gear == .standard ? "Standard home gym" : "Your gear",
+                            linkRow("Equipment", detail: { var g = store.gear; g.hidden = []; return g == .standard }() ? "Standard home gym" : "Your gear",
                                     icon: "dumbbell.fill")
+                        }
+                        NavigationLink { ExerciseLibraryView() } label: {
+                            linkRow("Exercise library", detail: store.gear.hidden.isEmpty
+                                    ? "\(store.catalog.mainLifts.count + store.catalog.accessories.count) exercises · remove ones you'll never use"
+                                    : "\(store.gear.hidden.count) never used", icon: "books.vertical.fill")
                         }
                         NavigationLink { ProgramsView() } label: {
                             linkRow("Programs", detail: programDetail, icon: "square.stack.3d.up.fill")

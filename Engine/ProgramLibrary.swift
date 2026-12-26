@@ -846,6 +846,227 @@ public enum ProgramLibrary {
             ],
         ])
 
+    // MARK: Powerbuilding
+
+    static let powerbuilding = Spec(
+        doses: [
+            .power: [Dose(3, 3, 3, 120), Dose(3, 2, 2, 120), Dose(3, 2, 2, 120)],
+            .main: [Dose(4, 5, 5, 180), Dose(4, 3, 3, 180), Dose(5, 1, 2, 210)],
+            .strength: [Dose(3, 6, 8, 120), Dose(3, 5, 6, 120), Dose(3, 4, 6, 120)],
+            .accessory: [Dose(3, 8, 12, 75), Dose(3, 10, 12, 60), Dose(3, 10, 15, 60)],
+        ],
+        days: [
+            3: [
+                Day("Squat + Upper Size", lower: true, lifts: [m("squat"), s("s1", "pausebench")],
+                    pairs: [pair("pendlay", "lateral"), pair("hipthrust", "hollowrock")]),
+                Day("Bench + Back", lifts: [m("bench"), s("s1", "pullup")],
+                    pairs: [pair("dbincline", "dbrow"), pair("curl", "ohtri")]),
+                Day("Deadlift + Shoulders", lower: true, lifts: [m("deadlift"), s("s1", "ohp")],
+                    pairs: [pair("bulgarian", "dbpullover"), pair("reardelt", "skull")]),
+            ],
+            4: [
+                Day("Squat Day", lower: true, lifts: [m("squat"), s("s1", "pausesquat")],
+                    pairs: [pair("bulgarian", "legraise"), pair("hipthrust", "sideplank")]),
+                Day("Bench Day", lifts: [m("bench"), s("s1", "cgbench")],
+                    pairs: [pair("dbincline", "pullup"), pair("lateral", "ohtri")]),
+                Day("Deadlift Day", lower: true, lifts: [m("deadlift"), s("s1", "rdl")],
+                    pairs: [pair("lmlunge", "deadbug"), pair("pendlay", "russiantwist")]),
+                Day("Press + Arms", lifts: [m("ohp"), s("s1", "incline")],
+                    pairs: [pair("dbrow", "dbpullover"), pair("curl", "skull"), pair("hammer", "reardelt")]),
+            ],
+            5: [
+                Day("Squat Day", lower: true, lifts: [m("squat"), s("s1", "pausesquat")],
+                    pairs: [pair("bulgarian", "legraise"), pair("hipthrust", "sideplank")]),
+                Day("Bench Day", lifts: [m("bench"), s("s1", "cgbench")],
+                    pairs: [pair("dbincline", "pullup"), pair("lateral", "ohtri")]),
+                Day("Deadlift Day", lower: true, lifts: [m("deadlift"), s("s1", "rdl")],
+                    pairs: [pair("lmlunge", "deadbug"), pair("pendlay", "russiantwist")]),
+                Day("Press + Arms", lifts: [m("ohp"), s("s1", "incline")],
+                    pairs: [pair("dbrow", "dbpullover"), pair("curl", "skull"), pair("hammer", "reardelt")]),
+                Day("Pump Day", lifts: [s("s1", "dbincline"), s("s2", "chinup")],
+                    pairs: [pair("lateral", "reardelt"), pair("inclinecurl", "kickback"), pair("dbfly", "csrow")], finisher: absBurner),
+            ],
+        ])
+
+    // MARK: Athletic Power
+
+    static let sprints = Cardio(
+        name: "Sprint Repeats", rounds: [6, 8, 8], work: 10, rest: 80, minPerRound: 1.5, unit: .rounds,
+        details: ["10 sec all-out, then walk it back (80 sec). Treadmill at 8-10% incline from a running start, a hill, or the bike. Full rest: each one as fast as the first. Stop if you slow down a lot."],
+        target: 85...95)
+
+    static let athleticPower = Spec(
+        doses: [
+            .power: [Dose(4, 3, 3, 90), Dose(5, 3, 3, 90), Dose(5, 2, 2, 120)],
+            .main: [Dose(4, 5, 5, 150), Dose(4, 3, 3, 180), Dose(4, 2, 3, 180)],
+            .strength: [Dose(3, 6, 6, 90), Dose(3, 5, 5, 90), Dose(3, 4, 5, 90)],
+            .accessory: [Dose(3, 8, 10, 60), Dose(3, 8, 10, 60), Dose(2, 8, 10, 60)],
+        ],
+        days: [
+            3: [
+                Day("Jump + Squat", lower: true, lifts: [p("p1", "squatjump"), p("p2", "hangclean", "powerclean", "powerclean"), m("squat")],
+                    pairs: [pair("pullup", "copenhagen")], finisher: sprints),
+                Day("Throw + Press", lifts: [p("p1", "lmrotation"), m("pushpress"), s("s1", "pendlay")],
+                    pairs: [pair("trxpowerpull", "trxsprinter")], finisher: ropeFinisher),
+                Day("Bound + Hinge", lower: true, lifts: [p("p1", "splitjump"), p("p2", "kbsnatch"), m("deadlift")],
+                    pairs: [pair("lmrow", "sideplank"), pair("stepup", "pogohop")], finisher: sprints),
+            ],
+            4: [
+                Day("Jump + Squat", lower: true, lifts: [p("p1", "squatjump"), p("p2", "hangclean", "powerclean", "powerclean"), m("squat")],
+                    pairs: [pair("pullup", "copenhagen")], finisher: sprints),
+                Day("Throw + Press", lifts: [p("p1", "lmrotation"), m("pushpress"), s("s1", "pendlay")],
+                    pairs: [pair("trxpowerpull", "trxsprinter")], finisher: ropeFinisher),
+                Day("Bound + Hinge", lower: true, lifts: [p("p1", "splitjump"), p("p2", "kbsnatch"), m("deadlift")],
+                    pairs: [pair("lmrow", "sideplank"), pair("stepup", "pogohop")]),
+                Day("Speed Bench + Agility", lifts: [p("p1", "dbsnatch"), m("bench"), s("s1", "chinup")],
+                    pairs: [pair("lmthruster", "russiantwist")], finisher: sprints),
+            ],
+            5: [
+                Day("Jump + Squat", lower: true, lifts: [p("p1", "squatjump"), p("p2", "hangclean", "powerclean", "powerclean"), m("squat")],
+                    pairs: [pair("pullup", "copenhagen")], finisher: sprints),
+                Day("Throw + Press", lifts: [p("p1", "lmrotation"), m("pushpress"), s("s1", "pendlay")],
+                    pairs: [pair("trxpowerpull", "trxsprinter")], finisher: ropeFinisher),
+                Day("Bound + Hinge", lower: true, lifts: [p("p1", "splitjump"), p("p2", "kbsnatch"), m("deadlift")],
+                    pairs: [pair("lmrow", "sideplank"), pair("stepup", "pogohop")]),
+                Day("Speed Bench + Agility", lifts: [p("p1", "dbsnatch"), m("bench"), s("s1", "chinup")],
+                    pairs: [pair("lmthruster", "russiantwist")], finisher: sprints),
+                Day("Zone 2 + Mobility", lifts: [], pairs: [pair("kbwindmill", "birddog")], engine: zone2),
+            ],
+        ])
+
+    // MARK: Anywhere Strong (bodyweight + TRX)
+
+    static let anywhereStrong = Spec(
+        doses: [
+            .power: [Dose(3, 5, 5, 60), Dose(4, 5, 5, 60), Dose(4, 6, 6, 60)],
+            .main: [Dose(4, 6, 10, 90), Dose(4, 5, 8, 90), Dose(5, 5, 8, 90)],
+            .strength: [Dose(3, 8, 12, 75), Dose(4, 8, 12, 60), Dose(4, 10, 15, 60)],
+            .accessory: [Dose(3, 10, 15, 45), Dose(3, 12, 15, 45), Dose(3, 15, 20, 30)],
+        ],
+        days: [
+            3: [
+                Day("Push + Legs", lower: true, lifts: [p("p1", "squatjump"), s("s1", "deficitpu"), s("s2", "trxpistol")],
+                    pairs: [pair("trxrow", "trxlunge"), pair("trxtricep", "trxbodysaw")], engine: trxCircuit),
+                Day("Pull + Core", lifts: [s("s1", "pullup"), s("s2", "trxpress")],
+                    pairs: [pair("chinup", "trxpike"), pair("trxcurl", "hollowrock")], finisher: sprints),
+                Day("Full Body", lower: true, lifts: [p("p1", "splitjump"), s("s1", "trxhamcurl"), s("s2", "trxatomic")],
+                    pairs: [pair("trxsarow", "trxsquatrow"), pair("trxyfly", "copenhagen")], engine: trxCircuit),
+            ],
+            4: [
+                Day("Push", lifts: [s("s1", "deficitpu"), s("s2", "trxpress")],
+                    pairs: [pair("trxchestfly", "trxtricep"), pair("cgpushup", "trxfallout")], finisher: ropeFinisher),
+                Day("Legs", lower: true, lifts: [p("p1", "squatjump"), s("s1", "trxpistol"), s("s2", "trxhamcurl")],
+                    pairs: [pair("trxlunge", "copenhagen"), pair("trxhippress", "sideplank")], finisher: sprints),
+                Day("Pull", lifts: [s("s1", "pullup"), s("s2", "trxrow")],
+                    pairs: [pair("chinup", "trxyfly"), pair("trxcurl", "trxfacepull")], finisher: absBurner),
+                Day("Circuit", lower: true, lifts: [p("p1", "splitjump")],
+                    pairs: [pair("trxsquatrow", "trxatomic")], engine: trxCircuit),
+            ],
+            5: [
+                Day("Push", lifts: [s("s1", "deficitpu"), s("s2", "trxpress")],
+                    pairs: [pair("trxchestfly", "trxtricep"), pair("cgpushup", "trxfallout")], finisher: ropeFinisher),
+                Day("Legs", lower: true, lifts: [p("p1", "squatjump"), s("s1", "trxpistol"), s("s2", "trxhamcurl")],
+                    pairs: [pair("trxlunge", "copenhagen"), pair("trxhippress", "sideplank")], finisher: sprints),
+                Day("Pull", lifts: [s("s1", "pullup"), s("s2", "trxrow")],
+                    pairs: [pair("chinup", "trxyfly"), pair("trxcurl", "trxfacepull")], finisher: absBurner),
+                Day("Circuit", lower: true, lifts: [p("p1", "splitjump")],
+                    pairs: [pair("trxsquatrow", "trxatomic")], engine: trxCircuit),
+                Day("Zone 2", lifts: [], pairs: [pair("trxsarow", "birddog")], engine: zone2),
+            ],
+        ])
+
+    // MARK: Tactical Ready
+
+    static let tempoRun = Cardio(
+        name: "Tempo Run", rounds: [3, 4, 5], work: 300, rest: 90, minPerRound: 6.5, unit: .rounds,
+        details: ["5 min at a comfortably hard pace (you could say a short sentence), 90 sec walk. This is the pace of a 2-mile test. Add 0.2 mph when the last round feels steady."],
+        target: 82...90)
+
+    static let tactical = Spec(
+        doses: [
+            .power: [Dose(3, 3, 3, 90), Dose(3, 3, 3, 90), Dose(3, 3, 3, 90)],
+            .main: [Dose(4, 5, 5, 150), Dose(4, 3, 5, 150), Dose(3, 3, 3, 150)],
+            .strength: [Dose(3, 8, 10, 90), Dose(4, 8, 12, 75), Dose(4, 10, 15, 60)],
+            .accessory: [Dose(3, 10, 15, 45), Dose(3, 12, 15, 45), Dose(3, 15, 20, 30)],
+        ],
+        days: [
+            3: [
+                Day("Deadlift + Tempo Run", lower: true, lifts: [m("deadlift"), s("s1", "pullup")],
+                    pairs: [pair("pushup", "plank")], engine: tempoRun),
+                Day("Press + Muscular Endurance", lifts: [m("pushpress"), s("s1", "dbrow")],
+                    pairs: [pair("deficitpu", "chinup"), pair("revlunge", "sideplank")], finisher: swingEMOM),
+                Day("Squat + Intervals", lower: true, lifts: [p("p1", "squatjump"), m("fsquat")],
+                    pairs: [pair("trxrow", "burpee")], engine: hills),
+            ],
+            4: [
+                Day("Deadlift + Tempo Run", lower: true, lifts: [m("deadlift"), s("s1", "pullup")],
+                    pairs: [pair("pushup", "plank")], engine: tempoRun),
+                Day("Press + Muscular Endurance", lifts: [m("pushpress"), s("s1", "dbrow")],
+                    pairs: [pair("deficitpu", "chinup"), pair("revlunge", "sideplank")], finisher: swingEMOM),
+                Day("Squat + Intervals", lower: true, lifts: [p("p1", "squatjump"), m("fsquat")],
+                    pairs: [pair("trxrow", "burpee")], engine: hills),
+                Day("Long Run + Core", lifts: [s("s1", "lmpress")],
+                    pairs: [pair("pullup", "hollowrock")], engine: longZone2),
+            ],
+            5: [
+                Day("Deadlift + Tempo Run", lower: true, lifts: [m("deadlift"), s("s1", "pullup")],
+                    pairs: [pair("pushup", "plank")], engine: tempoRun),
+                Day("Press + Muscular Endurance", lifts: [m("pushpress"), s("s1", "dbrow")],
+                    pairs: [pair("deficitpu", "chinup"), pair("revlunge", "sideplank")], finisher: swingEMOM),
+                Day("Squat + Intervals", lower: true, lifts: [p("p1", "squatjump"), m("fsquat")],
+                    pairs: [pair("trxrow", "burpee")], engine: hills),
+                Day("Long Run + Core", lifts: [s("s1", "lmpress")],
+                    pairs: [pair("pullup", "hollowrock")], engine: longZone2),
+                Day("Circuit", lifts: [], pairs: [pair("pushup", "chinup")], engine: circuit),
+            ],
+        ])
+
+    // MARK: Joint-Friendly Strength
+
+    static let easyIntervals = Cardio(
+        name: "Low-Impact Intervals", rounds: [6, 8, 10], work: 60, rest: 60, minPerRound: 2, unit: .rounds,
+        details: ["1 min hard, 1 min easy on a bike, rower, incline walk or the heavy bag. No jumping, no running needed. Hard means only a few words."],
+        target: 80...88)
+
+    static let jointFriendly = Spec(
+        doses: [
+            .power: [Dose(3, 5, 5, 75), Dose(3, 5, 5, 75), Dose(3, 5, 5, 75)],
+            .main: [Dose(3, 8, 10, 120), Dose(4, 6, 8, 120), Dose(4, 5, 6, 120)],
+            .strength: [Dose(3, 8, 12, 90), Dose(3, 8, 10, 90), Dose(3, 6, 8, 90)],
+            .accessory: [Dose(3, 10, 15, 60), Dose(3, 10, 15, 60), Dose(3, 12, 15, 45)],
+        ],
+        days: [
+            3: [
+                Day("Landmine Legs", lower: true, lifts: [s("s1", "lmsquat"), s("s2", "lmrdl")],
+                    pairs: [pair("stepup", "deadbug"), pair("trxhamcurl", "birddog")], engine: easyIntervals),
+                Day("Press + Pull", lifts: [m("floorpress"), s("s1", "lmpress"), s("s2", "lmrow")],
+                    pairs: [pair("trxfacepull", "sideplank"), pair("hammer", "trxtricep")], engine: zone2),
+                Day("Hips + Back", lower: true, lifts: [s("s1", "hipthrust"), s("s2", "gobletsq")],
+                    pairs: [pair("chinup", "copenhagen"), pair("dbpullover", "suitcasehold")], engine: easyIntervals),
+            ],
+            4: [
+                Day("Landmine Legs", lower: true, lifts: [s("s1", "lmsquat"), s("s2", "lmrdl")],
+                    pairs: [pair("stepup", "deadbug"), pair("trxhamcurl", "birddog")], engine: easyIntervals),
+                Day("Press + Pull", lifts: [m("floorpress"), s("s1", "lmpress"), s("s2", "lmrow")],
+                    pairs: [pair("trxfacepull", "sideplank"), pair("hammer", "trxtricep")]),
+                Day("Hips + Back", lower: true, lifts: [s("s1", "hipthrust"), s("s2", "gobletsq")],
+                    pairs: [pair("chinup", "copenhagen"), pair("dbpullover", "suitcasehold")], engine: easyIntervals),
+                Day("Upper + Zone 2", lifts: [s("s1", "dbincline"), s("s2", "csrow")],
+                    pairs: [pair("lateral", "reardelt"), pair("lmrotation", "kbwindmill")], engine: zone2),
+            ],
+            5: [
+                Day("Landmine Legs", lower: true, lifts: [s("s1", "lmsquat"), s("s2", "lmrdl")],
+                    pairs: [pair("stepup", "deadbug"), pair("trxhamcurl", "birddog")], engine: easyIntervals),
+                Day("Press + Pull", lifts: [m("floorpress"), s("s1", "lmpress"), s("s2", "lmrow")],
+                    pairs: [pair("trxfacepull", "sideplank"), pair("hammer", "trxtricep")]),
+                Day("Hips + Back", lower: true, lifts: [s("s1", "hipthrust"), s("s2", "gobletsq")],
+                    pairs: [pair("chinup", "copenhagen"), pair("dbpullover", "suitcasehold")], engine: easyIntervals),
+                Day("Upper + Zone 2", lifts: [s("s1", "dbincline"), s("s2", "csrow")],
+                    pairs: [pair("lateral", "reardelt"), pair("lmrotation", "kbwindmill")], engine: zone2),
+                Day("Long Zone 2", lifts: [], pairs: [pair("birddog", "copenhagen")], engine: longZone2),
+            ],
+        ])
+
     static func spec(_ id: ProgramID) -> Spec? {
         switch id {
         case .hybrid12: return nil
@@ -865,6 +1086,11 @@ public enum ProgramLibrary {
         case .pureSize: return pureSize
         case .busyThirty: return busyThirty
         case .builtToLast: return builtToLast
+        case .powerbuilding: return powerbuilding
+        case .athleticPower: return athleticPower
+        case .anywhereStrong: return anywhereStrong
+        case .tactical: return tactical
+        case .jointFriendly: return jointFriendly
         }
     }
 

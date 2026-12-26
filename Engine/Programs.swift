@@ -5,7 +5,8 @@ import Foundation
 public enum ProgramID: String, Codable, CaseIterable, Sendable {
     case hybrid12, engineStrength, define45, strengthBoxing, screenReady, agentCircuits, vo2Max, ripped,
          squatFocus, benchFocus, deadliftFocus, olympic,
-         hyroxPrep, kettlebellStrong, pureSize, busyThirty, builtToLast
+         hyroxPrep, kettlebellStrong, pureSize, busyThirty, builtToLast,
+         powerbuilding, athleticPower, anywhereStrong, tactical, jointFriendly
 
     public var name: String {
         switch self {
@@ -26,6 +27,11 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case .pureSize: return "Pure Size"
         case .busyThirty: return "30-Minute Strong"
         case .builtToLast: return "Built to Last"
+        case .powerbuilding: return "Powerbuilding"
+        case .athleticPower: return "Athletic Power"
+        case .anywhereStrong: return "Anywhere Strong"
+        case .tactical: return "Tactical Ready"
+        case .jointFriendly: return "Joint-Friendly Strength"
         }
     }
 
@@ -65,6 +71,16 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
             return "About 30 minutes a session: one heavy lift, one superset, a short finisher. For busy weeks."
         case .builtToLast:
             return "Strength for life: heavy basics, jumps, balance and grip, Zone 2 and a weekly 4×4. Built for the long run."
+        case .powerbuilding:
+            return "Strong and big: a heavy top lift every day (5s to triples to singles), then size work in supersets."
+        case .athleticPower:
+            return "Move like an athlete: jumps, cleans, landmine throws and sprints before heavy squats, presses and pulls."
+        case .anywhereStrong:
+            return "No weights needed: TRX, pull-up bar and bodyweight. For travel weeks or when the garage is cold."
+        case .tactical:
+            return "Fit for duty: heavy deadlifts, push-ups and pull-ups for reps, tempo runs, hill intervals and a long run."
+        case .jointFriendly:
+            return "Get strong with less wear: landmine, floor press, hip thrusts and TRX instead of heavy bar squats, deadlifts and overhead pressing."
         }
     }
 
@@ -89,6 +105,11 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case .pureSize: return ["Accumulate", "Intensify", "Pump"][phase.rawValue]
         case .busyThirty: return ["Base", "Build", "Sharp"][phase.rawValue]
         case .builtToLast: return ["Foundation", "Strength", "Resilience"][phase.rawValue]
+        case .powerbuilding: return ["Base", "Heavy", "Peak"][phase.rawValue]
+        case .athleticPower: return ["Base", "Explode", "Peak"][phase.rawValue]
+        case .anywhereStrong: return ["Base", "Build", "Peak"][phase.rawValue]
+        case .tactical: return ["Base", "Build", "Test Ready"][phase.rawValue]
+        case .jointFriendly: return ["Groove", "Build", "Strong"][phase.rawValue]
         }
     }
 
@@ -140,6 +161,21 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
         case (.builtToLast, .foundation): return "Strength 3 × 6-8, jumps, balance, grip, Zone 2, one 4×4."
         case (.builtToLast, .build): return "Heavier 5s, longer Zone 2, more 4×4 rounds."
         case (.builtToLast, .define): return "Strong 3-5s, 5 rounds of 4×4, long Zone 2. Retest the longevity tests."
+        case (.powerbuilding, .foundation): return "Main lifts 4 × 5, back-off 6-8s, size work 8-12."
+        case (.powerbuilding, .build): return "Heavy triples on the main lifts, more volume on the rest."
+        case (.powerbuilding, .define): return "Doubles and singles you could repeat. Test a max in week 12."
+        case (.athleticPower, .foundation): return "Learn to land and catch: jumps, hang cleans, 5s on the big lifts."
+        case (.athleticPower, .build): return "Power cleans, more jumps, heavy triples, 8 sprints."
+        case (.athleticPower, .define): return "Fast and heavy: doubles, sharp jumps, full-rest sprints."
+        case (.anywhereStrong, .foundation): return "Learn the moves: 6-10 reps, full range, slow lowering."
+        case (.anywhereStrong, .build): return "Harder angles and slower reps: pistols, deficit push-ups."
+        case (.anywhereStrong, .define): return "More sets and reps, shorter rest, longer circuits."
+        case (.tactical, .foundation): return "Deadlift 4 × 5, push-ups and pull-ups for quality reps, 3 tempo runs."
+        case (.tactical, .build): return "Heavier pulls, more reps on short rest, 4 tempo rounds."
+        case (.tactical, .define): return "Test-ready: max-rep sets, 5 tempo rounds, heavy triples."
+        case (.jointFriendly, .foundation): return "8-12 reps, slow and controlled. Find the ranges that feel good."
+        case (.jointFriendly, .build): return "Heavier 6-10s on the landmine and floor press."
+        case (.jointFriendly, .define): return "Strong 5-8s. Still nothing heavy on your back or overhead."
         }
     }
 
@@ -179,6 +215,16 @@ public enum ProgramID: String, Codable, CaseIterable, Sendable {
             return "For busy weeks: about 30 minutes, every time. One heavy lift, one superset, a short finisher. Fewer sets taken seriously build nearly as much strength as long sessions. Warm up on the first lift's ramp-up sets and keep rests honest."
         case .builtToLast:
             return "Training to stay strong and capable into your 60s and beyond: heavy basics (squat, deadlift, press, pull), jumps for power (the first thing lost with age), balance and grip work (two of the best predictors of long life), plenty of Zone 2 and one 4×4 a week for VO2 max. Take the longevity tests on Progress at the start and every few months."
+        case .powerbuilding:
+            return "Strength and size together. Each day starts with one heavy lift (squat, bench, deadlift or press) that moves from 5s to triples to doubles and singles, then a back-off lift and supersets in the 8-12 range for muscle. Heavy sets: leave 1-2 reps in the tank, use the safety arms, never grind alone. Eat at maintenance or a little above. Weeks 4 and 8 back off; test a heavy single in week 12."
+        case .athleticPower:
+            return "Power is the first thing lost with age and the thing that makes you feel athletic. Every day starts fresh with something fast (jumps, cleans, landmine throws, snatches) for low reps: stop when it slows. Then heavy strength, a quick pair, and full-rest sprints. Land softly and quietly on jumps; on sprints, rest fully so each one is fast. Weeks 4 and 8 back off."
+        case .anywhereStrong:
+            return "Bodyweight, TRX straps and a pull-up bar. Make a move harder by changing the angle (walk your feet closer to the anchor), slowing the lowering to 3 seconds, pausing at the hardest point, or going one-legged. Move to the harder version when you hit the top of the rep range on every set. Works in a hotel room with a door anchor. Weeks 4 and 8 back off."
+        case .tactical:
+            return "Built around the tests military and first-responder fitness standards use: a heavy deadlift, push-ups and pull-ups for reps, core holds and a 2-mile run. Strength days keep the deadlift heavy; muscular endurance days push reps on short rest; running mixes tempo runs, hill intervals and a long easy run. Test yourself at weeks 1, 6 and 12: max push-ups in 2 minutes, max pull-ups, plank time and a 2-mile run. Weeks 4 and 8 back off."
+        case .jointFriendly:
+            return "For cranky knees, back or shoulders, or just to train hard with less wear. The landmine lets you squat, hinge and press on an arc that's kind to joints; the floor press stops the bench short of the shoulder's weak spot; hip thrusts and goblet squats build legs without a bar on your back. Cardio is low impact. Move slowly, own every rep, and stop any set that pinches. Pairs well with the pain map on Today. Weeks 4 and 8 back off."
 
         }
     }

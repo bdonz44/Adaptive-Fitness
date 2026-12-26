@@ -146,6 +146,7 @@ struct ExerciseMenu: View {
     let item: SessionItem
     static let reasons = ["Pain", "No time", "No equipment", "Other"]
     @State private var confirmRemove = false
+    @State private var confirmNever = false
 
     var body: some View {
         let e = store.entry(item.key)
@@ -173,12 +174,26 @@ struct ExerciseMenu: View {
             } else {
                 Button { store.skip(item, reason: nil) } label: { Label("Bring it back", systemImage: "arrow.uturn.backward") }
             }
+            if item.isLift, item.exerciseID != nil, !e.hasCompletedWork {
+                Button(role: .destructive) { confirmNever = true } label: {
+                    Label("Never use this exercise", systemImage: "nosign")
+                }
+            }
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.title2)
                 .frame(width: 44, height: 44)
         }
         .accessibilityLabel("More for \(item.name)")
+        .confirmationDialog("Never use \(item.name)? Plans put a stand-in in its place. Bring it back from Plan > Exercise library.",
+                            isPresented: $confirmNever, titleVisibility: .visible) {
+            Button("Never use", role: .destructive) {
+                if let id = item.exerciseID {
+                    if item.isExtra { store.removeExtra(item) }
+                    store.hideExercise(id)
+                }
+            }
+        }
         .confirmationDialog("Remove \(item.name)? Its logged sets are cleared.",
                             isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove", role: .destructive) { store.removeExtra(item) }
