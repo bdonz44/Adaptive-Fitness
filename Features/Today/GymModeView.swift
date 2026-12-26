@@ -116,31 +116,34 @@ struct GymModeView: View {
 
     private func restScreen(_ session: Session) -> some View {
         TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-            let left = timer.remaining(at: ctx.date)
-            VStack(spacing: 16) {
-                Spacer()
-                Text("REST").font(.system(size: 30, weight: .heavy)).foregroundStyle(dim)
-                Text(RestTimer.clock(left))
-                    .font(.system(size: 190, weight: .black).width(.compressed)).monospacedDigit()
-                    .foregroundStyle(left <= 10 ? accent : ink)
-                    .lineLimit(1).minimumScaleFactor(0.4)
-                if !timer.next.isEmpty {
-                    Text("Next: \(timer.next)").font(.title2.weight(.bold)).foregroundStyle(ink)
-                        .multilineTextAlignment(.center)
-                }
-                Spacer()
-                HStack(spacing: 12) {
-                    big("+30") { timer.addThirty() }
-                    Button { timer.done() } label: {
-                        Text("GO").font(.system(size: 40, weight: .black)).foregroundStyle(.black)
-                            .frame(maxWidth: .infinity, minHeight: 96)
-                            .background(accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(20)
+            restBody(left: timer.remaining(at: ctx.date))
         }
+    }
+
+    private func restBody(left: TimeInterval) -> some View {
+        VStack(spacing: 16) {
+            Spacer()
+            Text("REST").font(.system(size: 30, weight: .heavy)).foregroundStyle(dim)
+            Text(RestTimer.clock(left))
+                .font(.system(size: 190, weight: .black).width(.compressed)).monospacedDigit()
+                .foregroundStyle(left <= 10 ? accent : ink)
+                .lineLimit(1).minimumScaleFactor(0.4)
+            if !timer.next.isEmpty {
+                Text("Next: " + timer.next).font(.title2.weight(.bold)).foregroundStyle(ink)
+                    .multilineTextAlignment(.center)
+            }
+            Spacer()
+            HStack(spacing: 12) {
+                big("+30") { timer.addThirty() }
+                Button { timer.done() } label: {
+                    Text("GO").font(.system(size: 40, weight: .black)).foregroundStyle(Color.black)
+                        .frame(maxWidth: .infinity, minHeight: 96)
+                        .background(accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(20)
     }
 
     private func nextLine(after item: SessionItem, set: Int, session: Session) -> String? {
