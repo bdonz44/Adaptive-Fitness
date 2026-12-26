@@ -128,8 +128,12 @@ struct GymModeView: View {
                 .font(.system(size: 190, weight: .black).width(.compressed)).monospacedDigit()
                 .foregroundStyle(left <= 10 ? accent : ink)
                 .lineLimit(1).minimumScaleFactor(0.4)
-            if !timer.next.isEmpty {
-                Text("Next: " + timer.next).font(.title2.weight(.bold)).foregroundStyle(ink)
+            let next = timer.contextProvider().next
+            if !timer.label.isEmpty {
+                Text(timer.label).font(.headline).foregroundStyle(dim).multilineTextAlignment(.center)
+            }
+            if !next.isEmpty {
+                Text("Next: " + next).font(.title2.weight(.bold)).foregroundStyle(ink)
                     .multilineTextAlignment(.center)
             }
             Spacer()
