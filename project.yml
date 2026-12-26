@@ -41,8 +41,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
-        UIRequiresFullScreen: true
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [remote-notification, bluetooth-central]
         NSBluetoothAlwaysUsageDescription: Hybrid 12 reads live heart rate from your WHOOP (Heart Rate Broadcast) to show your zone during intervals and rest.
         NSSupportsLiveActivities: true

@@ -61,57 +61,97 @@ struct GymModeView: View {
         let w = weight ?? store.weight(for: item, set: open.set, in: session)
         let set = store.entry(item.key).sets[safe: open.set]
         let r = reps ?? set?.reps ?? set?.plannedReps ?? item.high
-        return VStack(alignment: .leading, spacing: 10) {
+        return GeometryReader { g in
+            // Sideways on the big screen: the numbers on the left, a tall DONE on the right.
+            if g.size.width > g.size.height * 1.15 {
+                HStack(spacing: 24) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        heading(item, open: open)
+                        Spacer(minLength: 0)
+                        numbers(item, w: w, r: r)
+                        Spacer(minLength: 0)
+                    }
+                    VStack(spacing: 10) {
+                        doneButton(item, open: open, session: session, w: w, r: r, height: max(150, g.size.height - 90))
+                        nextText(item, open: open, session: session)
+                    }
+                    .frame(width: g.size.width * 0.36)
+                }
+                .padding(20)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    heading(item, open: open)
+                    Spacer(minLength: 0)
+                    numbers(item, w: w, r: r)
+                    Spacer(minLength: 0)
+                    doneButton(item, open: open, session: session, w: w, r: r, height: 150)
+                    nextText(item, open: open, session: session)
+                }
+                .padding(20)
+            }
+        }
+        .onAppear { shownKey = key }
+        .onChange(of: key) { _, k in if k != shownKey { reps = nil; weight = nil; shownKey = k } }
+    }
+
+    private func heading(_ item: SessionItem, open: SessionInsights.OpenSet) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text(item.name.uppercased()).font(.system(size: 34, weight: .black)).foregroundStyle(ink)
                 .lineLimit(2).minimumScaleFactor(0.5)
             Text("SET \(open.set + 1) OF \(store.activeSets(item))").font(.system(size: 24, weight: .heavy)).foregroundStyle(accent)
-            Spacer(minLength: 0)
-            if item.equipment != .bw, let w {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(lb(w)).font(.system(size: 160, weight: .black).width(.compressed)).monospacedDigit()
-                    Text("LB").font(.system(size: 30, weight: .heavy)).foregroundStyle(dim)
-                }
-                .foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.4)
-                .frame(maxWidth: .infinity)
-                HStack(spacing: 12) {
-                    big("−5") { weight = max(0, w - 5) }
-                    big("+5") { weight = w + 5 }
-                }
-            }
+        }
+    }
+
+    @ViewBuilder
+    private func numbers(_ item: SessionItem, w: Double?, r: Int) -> some View {
+        if item.equipment != .bw, let w {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("× \(r)").font(.system(size: item.equipment == .bw ? 160 : 96, weight: .black).width(.compressed)).monospacedDigit()
-                Text(unitWord(item.unit).uppercased()).font(.system(size: 24, weight: .heavy)).foregroundStyle(dim)
+                Text(lb(w)).font(.system(size: 160, weight: .black).width(.compressed)).monospacedDigit()
+                Text("LB").font(.system(size: 30, weight: .heavy)).foregroundStyle(dim)
             }
             .foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.4)
             .frame(maxWidth: .infinity)
             HStack(spacing: 12) {
-                big("−1") { reps = max(0, r - 1) }
-                big("+1") { reps = r + 1 }
-            }
-            Spacer(minLength: 0)
-            Button {
-                if item.unit == .sec {
-                    HoldStart.start(item, set: open.set, store: store, hold: hold, seconds: r)
-                    return
-                }
-                SetTick.toggle(item, set: open.set, in: session, store: store, timer: timer,
-                               reps: r, weight: item.equipment == .bw ? nil : w, effort: nil)
-                reps = nil; weight = nil
-            } label: {
-                Text(item.unit == .sec ? "START" : "DONE")
-                    .font(.system(size: 54, weight: .black))
-                    .foregroundStyle(.black)
-                    .frame(maxWidth: .infinity, minHeight: 150)
-                    .background(accent, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            if let next = nextLine(after: item, set: open.set, session: session) {
-                Text(next).font(.headline).foregroundStyle(dim).frame(maxWidth: .infinity)
+                big("−5") { weight = max(0, w - 5) }
+                big("+5") { weight = w + 5 }
             }
         }
-        .padding(20)
-        .onAppear { shownKey = key }
-        .onChange(of: key) { _, k in if k != shownKey { reps = nil; weight = nil; shownKey = k } }
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("× \(r)").font(.system(size: item.equipment == .bw ? 160 : 96, weight: .black).width(.compressed)).monospacedDigit()
+            Text(unitWord(item.unit).uppercased()).font(.system(size: 24, weight: .heavy)).foregroundStyle(dim)
+        }
+        .foregroundStyle(ink).lineLimit(1).minimumScaleFactor(0.4)
+        .frame(maxWidth: .infinity)
+        HStack(spacing: 12) {
+            big("−1") { reps = max(0, r - 1) }
+            big("+1") { reps = r + 1 }
+        }
+    }
+
+    private func doneButton(_ item: SessionItem, open: SessionInsights.OpenSet, session: Session, w: Double?, r: Int, height: CGFloat) -> some View {
+        Button {
+            if item.unit == .sec {
+                HoldStart.start(item, set: open.set, store: store, hold: hold, seconds: r)
+                return
+            }
+            SetTick.toggle(item, set: open.set, in: session, store: store, timer: timer,
+                           reps: r, weight: item.equipment == .bw ? nil : w, effort: nil)
+            reps = nil; weight = nil
+        } label: {
+            Text(item.unit == .sec ? "START" : "DONE")
+                .font(.system(size: 54, weight: .black))
+                .foregroundStyle(Color.black)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(accent, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func nextText(_ item: SessionItem, open: SessionInsights.OpenSet, session: Session) -> some View {
+        if let next = nextLine(after: item, set: open.set, session: session) {
+            Text(next).font(.headline).foregroundStyle(dim).frame(maxWidth: .infinity)
+        }
     }
 
     private func restScreen(_ session: Session) -> some View {

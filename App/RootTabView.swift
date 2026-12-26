@@ -24,6 +24,10 @@ struct RootTabView: View {
             .onAppear { Self.styleBars(look) }
             .preferredColorScheme(look.scheme)
             .tint(look.accent)
+            // Fold or unfold: sideways is allowed only on the big screen.
+            .background(GeometryReader { g in
+                Color.clear.onChange(of: g.size) { _, _ in Orientation.refresh() }
+            })
     }
 
     /// Navigation and tab bars in the look's colors and title font.
@@ -143,7 +147,8 @@ struct WideToday: View {
                 HStack(spacing: 0) {
                     TodayView()
                     Divider()
-                    FocusView(embedded: true)
+                    // Scrolls when the big screen is sideways and shorter.
+                    ScrollView { FocusView(embedded: true).frame(minHeight: g.size.height) }
                         .frame(width: min(520, g.size.width * 0.42))
                 }
             } else {

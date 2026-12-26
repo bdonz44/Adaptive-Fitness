@@ -5,6 +5,7 @@ import Hybrid12Engine
 
 @main
 struct Hybrid12App: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     static let iCloudContainer = "iCloud.com.bdonz44.hybrid12"
     private let container: ModelContainer
     @State private var store: AppStore
