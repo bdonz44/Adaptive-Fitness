@@ -6,6 +6,8 @@ struct LookSettingsView: View {
     @AppStorage(Look.storageKey) private var lookName = Look.iron.rawValue
     @AppStorage(LockStyle.storageKey) private var lockName = LockStyle.big.rawValue
     @State private var iconName: String? = UIApplication.shared.alternateIconName
+    @AppStorage(HomeStyle.key) private var homeStyle = HomeStyle.cards.rawValue
+    @AppStorage(RootTabView.sidebarKey) private var sidebarOn = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -20,6 +22,25 @@ struct LookSettingsView: View {
                                 .buttonStyle(.plain)
                         }
                     }
+
+                    SectionLabel(text: "Home layout", color: look.accent)
+                    VStack(spacing: 10) {
+                        ForEach(HomeStyle.allCases) { style in
+                            Button { homeStyle = style.rawValue } label: {
+                                optionRow(style.name, detail: style.blurb, selected: style.rawValue == homeStyle, look: look)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    Toggle(isOn: $sidebarOn) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sidebar on the big screen").font(.headline).foregroundStyle(look.text)
+                            Text("iPhone Duo unfolded: a sidebar instead of tabs, and Today shows the current set beside the list.")
+                                .font(.subheadline).foregroundStyle(look.secondary)
+                        }
+                    }
+                    .padding(14)
+                    .background(look.card, in: RoundedRectangle(cornerRadius: look.radius))
 
                     SectionLabel(text: "Lock Screen timer", color: look.accent)
                     VStack(spacing: 10) {
@@ -37,7 +58,7 @@ struct LookSettingsView: View {
                     SectionLabel(text: "App icon", color: look.accent)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 14) {
                         iconButton(nil, label: "Original", look: look)
-                        ForEach(Look.allCases) { option in
+                        ForEach(Look.allCases.filter(\.hasIcon)) { option in
                             iconButton(option.iconName, label: option.name, look: look)
                         }
                     }

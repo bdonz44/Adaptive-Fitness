@@ -12,6 +12,8 @@ struct FocusView: View {
     @State private var weight: Double?
     @State private var shownKey = ""
     @State private var effort: CoachCues.Effort?
+    /// Shown beside the list on a wide screen (iPhone Duo unfolded): no "All exercises" button.
+    var embedded = false
 
     var body: some View {
         let look = Theme.look
@@ -19,17 +21,19 @@ struct FocusView: View {
         Group {
             if hold.isActive {
                 HoldTimerView()
-            } else if timer.isActive {
+            } else if timer.isActive && !embedded {
                 RestView(close: { dismiss() })
             } else if let open = store.nextOpenSet, let item = session.item(open.key), item.isCardio {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
+                        if !embedded {
                         Button { dismiss() } label: {
                             Text("All exercises").font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).frame(height: 44)
                                 .background(look.card, in: RoundedRectangle(cornerRadius: max(look.radius - 6, 2)))
                         }
                         .buttonStyle(.plain)
+                        }
                         Spacer()
                         WorkoutClock(compact: true).fixedSize()
                     }
@@ -55,12 +59,14 @@ struct FocusView: View {
         let position = (session.items.filter(\.isLift).firstIndex { $0.key == item.key } ?? 0) + 1
         return VStack(alignment: .leading, spacing: 18) {
             HStack {
+                if !embedded {
                 Button { dismiss() } label: {
                     Text("All exercises").font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 14).frame(height: 44)
                         .background(look.card, in: RoundedRectangle(cornerRadius: max(look.radius - 6, 2)))
                 }
                 .buttonStyle(.plain)
+                }
                 Spacer()
                 WorkoutClock(compact: true).fixedSize()
                 Spacer()
@@ -161,8 +167,10 @@ struct FocusView: View {
             Text("Every set and round is logged. Head back to the list and tap Finish.")
                 .multilineTextAlignment(.center).foregroundStyle(Theme.secondary)
             Spacer()
-            Button { dismiss() } label: { Text("Back to the list").accentButton() }
-                .buttonStyle(.plain)
+            if !embedded {
+                Button { dismiss() } label: { Text("Back to the list").accentButton() }
+                    .buttonStyle(.plain)
+            }
         }
         .padding(20)
     }

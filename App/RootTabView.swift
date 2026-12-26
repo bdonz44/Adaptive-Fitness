@@ -5,10 +5,16 @@ struct RootTabView: View {
     @AppStorage(Look.storageKey) private var lookName = Look.iron.rawValue
     @State private var showLook = false
     @Bindable private var router = NotificationRouter.shared
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// Wide screens (iPhone Duo unfolded): a sidebar instead of tabs. Off in Look settings.
+    @AppStorage(RootTabView.sidebarKey) private var sidebarOn = true
+    static let sidebarKey = "layout.sidebar"
 
     var body: some View {
         let look = Look(rawValue: lookName) ?? .iron
-        tabs
+        Group {
+            if sizeClass == .regular && sidebarOn { sidebar } else { tabs }
+        }
             .environment(\.openLook, { showLook = true })
             // A new look rebuilds every screen with its colors and fonts.
             .id(look)
@@ -84,5 +90,65 @@ extension EnvironmentValues {
     var openLook: () -> Void {
         get { self[OpenLookKey.self] }
         set { self[OpenLookKey.self] = newValue }
+    }
+}
+
+// MARK: - Wide-screen sidebar (Dec 26)
+
+extension RootTabView {
+    struct Destination: Identifiable {
+        let tag: Int
+        let name: String
+        let icon: String
+        var id: Int { tag }
+    }
+
+    static let destinations = [
+        Destination(tag: 0, name: "Home", icon: "house.fill"),
+        Destination(tag: 1, name: "Today", icon: "dumbbell"),
+        Destination(tag: 2, name: "Progress", icon: "chart.line.uptrend.xyaxis"),
+        Destination(tag: 3, name: "Plan", icon: "calendar"),
+        Destination(tag: 4, name: "Coach", icon: "bubble.left.and.text.bubble.right"),
+    ]
+
+    var sidebar: some View {
+        let look = Look(rawValue: lookName) ?? .iron
+        return NavigationSplitView {
+            List(selection: Binding<Int?>(get: { tab }, set: { if let t = $0 { tab = t } })) {
+                ForEach(Self.destinations) { d in
+                    Label(d.name, systemImage: d.icon).font(.headline).tag(d.tag)
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .background(look.background)
+            .navigationTitle("Hybrid 12")
+            .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
+        } detail: {
+            switch tab {
+            case 0: HomeView(go: { tab = 1 })
+            case 1: WideToday()
+            case 2: ProgressTab()
+            case 3: PlanTab()
+            default: CoachChatView()
+            }
+        }
+    }
+}
+
+/// Today on a wide screen: the exercise list, and the current set big beside it.
+struct WideToday: View {
+    var body: some View {
+        GeometryReader { g in
+            if g.size.width >= 820 {
+                HStack(spacing: 0) {
+                    TodayView()
+                    Divider()
+                    FocusView(embedded: true)
+                        .frame(width: min(520, g.size.width * 0.42))
+                }
+            } else {
+                TodayView()
+            }
+        }
     }
 }

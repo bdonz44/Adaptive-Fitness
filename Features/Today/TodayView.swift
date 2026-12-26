@@ -15,6 +15,7 @@ struct TodayView: View {
     @State private var banner: String?
 
     @State private var showFocus = false
+    @State private var showGym = false
     @State private var showRest = false
     @State private var showAddExercise = false
     @State private var showBuild = false
@@ -94,7 +95,7 @@ struct TodayView: View {
             // Workout time and heart rate stay pinned at the top while you scroll.
             .safeAreaInset(edge: .top, spacing: 0) { WorkoutStatusBar() }
             .safeAreaInset(edge: .bottom) {
-                if timer.isActive && !showFocus {
+                if timer.isActive && !showFocus && !showGym {
                     VStack(spacing: 0) {
                         CoachCueCard(compact: true).padding(.horizontal).padding(.bottom, 8)
                         RestTimerBar(expand: { showRest = true })
@@ -107,7 +108,12 @@ struct TodayView: View {
                         Label("Ask the coach", systemImage: "bubble.left.and.text.bubble.right")
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button {
+                        showGym = true
+                    } label: {
+                        Label("Gym mode", systemImage: "textformat.size.larger")
+                    }
                     Button {
                         showFocus = true
                     } label: {
@@ -131,7 +137,10 @@ struct TodayView: View {
             .fullScreenCover(isPresented: $showFocus) {
                 FocusView()
             }
-            .fullScreenCover(isPresented: Binding(get: { hold.isActive && !showFocus }, set: { if !$0 { hold.cancel() } })) {
+            .fullScreenCover(isPresented: $showGym) {
+                GymModeView()
+            }
+            .fullScreenCover(isPresented: Binding(get: { hold.isActive && !showFocus && !showGym }, set: { if !$0 { hold.cancel() } })) {
                 HoldTimerView()
             }
             .fullScreenCover(isPresented: $showRest) {

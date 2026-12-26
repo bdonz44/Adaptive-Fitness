@@ -4,7 +4,7 @@ import UIKit
 /// The six looks from the design canvas. Each is a set of colors, fonts and shapes;
 /// every screen reads them through `Theme`.
 enum Look: String, CaseIterable, Identifiable {
-    case iron, chalk, pulse, field, arcade, calm
+    case iron, chalk, pulse, field, arcade, calm, blueprint, steel
 
     var id: String { rawValue }
     static let storageKey = "look"
@@ -21,6 +21,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return "Field"
         case .arcade: return "Arcade"
         case .calm: return "Calm"
+        case .blueprint: return "Blueprint"
+        case .steel: return "Steel"
         }
     }
 
@@ -32,6 +34,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return "Olive and khaki, tactical"
         case .arcade: return "Neon on black, loud"
         case .calm: return "Clean and simple, Apple-style"
+        case .blueprint: return "Deep navy, cyan outlines, technical numbers"
+        case .steel: return "Graphite and red, condensed and heavy"
         }
     }
 
@@ -47,6 +51,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return Color(hex: 0x1E2219)
         case .arcade: return Color(hex: 0x07070A)
         case .calm: return Color(hex: 0xF2F2F7)
+        case .blueprint: return Color(hex: 0x0B1A33)
+        case .steel: return Color(hex: 0x1C1F23)
         }
     }
 
@@ -58,6 +64,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return Color(hex: 0x2A3022)
         case .arcade: return Color(hex: 0x13131A)
         case .calm: return Color(hex: 0xFFFFFF)
+        case .blueprint: return Color(hex: 0x10244A)
+        case .steel: return Color(hex: 0x2A2E33)
         }
     }
 
@@ -70,6 +78,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return Color(hex: 0x3A4132)
         case .arcade: return Color(hex: 0x1E1E28)
         case .calm: return Color(hex: 0xE9E9EE)
+        case .blueprint: return Color(hex: 0x163060)
+        case .steel: return Color(hex: 0x383D43)
         }
     }
 
@@ -81,6 +91,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return Color(hex: 0x4A5240)
         case .arcade: return Color(hex: 0x26263A)
         case .calm: return Color(hex: 0xE5E5EA)
+        case .blueprint: return Color(hex: 0x2E5C9A)
+        case .steel: return Color(hex: 0x464C53)
         }
     }
 
@@ -102,6 +114,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return Color(hex: 0xA8A48F)
         case .arcade: return Color(hex: 0xA1A1B5)
         case .calm: return Color(hex: 0x6B6B73)
+        case .blueprint: return Color(hex: 0x8FB3D9)
+        case .steel: return Color(hex: 0xA3A9B0)
         }
     }
 
@@ -115,6 +129,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return 0xD4C35A
         case .arcade: return 0xC6FF3D
         case .calm: return 0x0A64D6
+        case .blueprint: return 0x5CE1FF
+        case .steel: return 0xE5322D
         }
     }
 
@@ -139,7 +155,8 @@ enum Look: String, CaseIterable, Identifiable {
 
     var radius: CGFloat {
         switch self {
-        case .field: return 2
+        case .field, .blueprint: return 2
+        case .steel: return 6
         case .chalk: return 12
         case .arcade: return 22
         default: return 18
@@ -147,8 +164,8 @@ enum Look: String, CaseIterable, Identifiable {
     }
 
     /// Field and Chalk outline their cards instead of filling them.
-    var outlined: Bool { self == .field || self == .chalk }
-    var uppercaseTitles: Bool { self == .iron || self == .field || self == .arcade }
+    var outlined: Bool { self == .field || self == .chalk || self == .blueprint }
+    var uppercaseTitles: Bool { self == .iron || self == .field || self == .arcade || self == .steel || self == .blueprint }
     var bodyDesign: Font.Design { self == .field ? .monospaced : self == .pulse ? .rounded : .default }
     /// Pulse puts the readiness card first.
     var readinessFirst: Bool { self == .pulse }
@@ -161,6 +178,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return .system(size: size, weight: .bold).width(.condensed)
         case .arcade: return .system(size: size, weight: .black).width(.expanded)
         case .calm: return .system(size: size, weight: .heavy)
+        case .blueprint: return .system(size: size, weight: .bold, design: .monospaced)
+        case .steel: return .system(size: size, weight: .black).width(.condensed)
         }
     }
 
@@ -172,6 +191,8 @@ enum Look: String, CaseIterable, Identifiable {
         case .field: return .system(size: size, weight: .bold).width(.condensed)
         case .arcade: return .system(size: size, weight: .black)
         case .calm: return .system(size: size, weight: .bold, design: .rounded)
+        case .blueprint: return .system(size: size, weight: .semibold, design: .monospaced)
+        case .steel: return .system(size: size, weight: .black).width(.condensed)
         }
     }
 
@@ -183,16 +204,19 @@ enum Look: String, CaseIterable, Identifiable {
         switch self {
         case .iron: base = .systemFont(ofSize: size, weight: .heavy, width: .compressed)
         case .field: base = .systemFont(ofSize: size, weight: .bold, width: .condensed)
+        case .steel: base = .systemFont(ofSize: size, weight: .black, width: .condensed)
         case .arcade: base = .systemFont(ofSize: size, weight: .black, width: .expanded)
         default: base = .systemFont(ofSize: size, weight: .heavy)
         }
-        let design: UIFontDescriptor.SystemDesign? = self == .chalk ? .serif : self == .pulse ? .rounded : nil
+        let design: UIFontDescriptor.SystemDesign? = self == .chalk ? .serif : self == .pulse ? .rounded : self == .blueprint ? .monospaced : nil
         if let design, let d = base.fontDescriptor.withDesign(design) { return UIFont(descriptor: d, size: size) }
         return base
     }
 
     /// Alternate app icon asset name; nil = the original icon.
     var iconName: String { "AppIcon-\(name)" }
+    /// The two newer looks have no app icon of their own yet.
+    var hasIcon: Bool { self != .blueprint && self != .steel }
 }
 
 /// What every screen reads. Changing the look rebuilds the screens (see RootTabView).

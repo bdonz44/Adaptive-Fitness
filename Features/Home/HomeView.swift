@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var askCoach = false
     @State private var buildOwn = false
     @State private var editLayout = false
+    @AppStorage(HomeStyle.key) private var homeStyle = HomeStyle.cards.rawValue
 
     enum QuickAction: String, Identifiable { case weight, cardio, time; var id: String { rawValue } }
 
@@ -23,9 +24,22 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     greeting
                     if !store.gymSetupDone && store.isEmpty { SetupPromptCard() }
-                    CardColumns(ids: store.homeLayout.visible) { id in
-                        card(id, session)
+                    switch HomeStyle(rawValue: homeStyle) ?? .cards {
+                    case .cards:
+                        CardColumns(ids: store.homeLayout.visible) { id in card(id, session) }
+                    case .timeline:
+                        DayTimeline(go: go)
+                        CardColumns(ids: store.homeLayout.visible.filter { $0 != "readiness" }) { id in card(id, session) }
+                    case .tiles:
+                        tileDashboard(session)
+                        CardColumns(ids: store.homeLayout.visible.filter { !["readiness", "mission", "scoreboard"].contains($0) }) { id in
+                            card(id, session)
+                        }
                     }
+                    Picker("Home style", selection: $homeStyle) {
+                        ForEach(HomeStyle.allCases) { Text($0.name).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
                     Button { editLayout = true } label: {
                         Label("Customize Home", systemImage: "slider.horizontal.3")
                             .font(.subheadline.weight(.semibold))
@@ -215,6 +229,11 @@ struct HomeView: View {
 
     /// Always four tiles (no gaps): the first four that have something to show.
     private var tiles: [Tile] {
+        let out = allTiles
+        return Array(out.prefix(out.count >= 6 ? 6 : 4))
+    }
+
+    private var allTiles: [Tile] {
         var out: [Tile] = [
             Tile(id: "zone", value: "\(Int(store.hardMinutesThisWeek.rounded()))", label: "Zone 4-5 min this week", icon: "heart.fill"),
             Tile(id: "cardio", value: "\(store.cardioThisWeek)/\(Program.cardioGoalMinutes)", label: "Cardio min this week",
@@ -247,7 +266,11 @@ struct HomeView: View {
         }
         out.append(Tile(id: "sessions", value: "\(store.sessionsLoggedTotal)", label: "Sessions logged all time", icon: "checkmark.seal.fill"))
         out.append(Tile(id: "streak", value: "\(store.streak)", label: "Full weeks in a row", icon: "flame.fill"))
-        return Array(out.prefix(out.count >= 6 ? 6 : 4))
+        if store.poundsThisWeek > 0 {
+            out.append(Tile(id: "pounds", value: Volume.short(store.poundsThisWeek), label: "Pounds lifted this week", icon: "scalemass"))
+        }
+        out.append(Tile(id: "sauna", value: store.saunaToday ? "Done" : "–", label: "Sauna today", icon: "flame", good: store.saunaToday))
+        return out
     }
 
     private var scoreboard: some View {
@@ -571,5 +594,229 @@ struct ReadinessRing: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .background(look.field, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+
+// MARK: - Home styles (Dec 26): cards, day timeline, tile dashboard
+
+enum HomeStyle: String, CaseIterable, Identifiable {
+    case cards, timeline, tiles
+    static let key = "home.style"
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .cards: return "Cards"
+        case .timeline: return "Timeline"
+        case .tiles: return "Tiles"
+        }
+    }
+    var blurb: String {
+        switch self {
+        case .cards: return "Big cards, one under the other"
+        case .timeline: return "Your day in time order: sleep, recovery, training, sauna, food"
+        case .tiles: return "Widget-style tiles, every number at a glance"
+        }
+    }
+}
+
+extension HomeView {
+    /// Widget-style grid: recovery and today side by side, every stat as a tile, protein as a wide bar.
+    @ViewBuilder
+    func tileDashboard(_ session: Session) -> some View {
+        let look = Theme.look
+        let cols = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+        VStack(spacing: 10) {
+            LazyVGrid(columns: cols, spacing: 10) {
+                recoveryTile
+                todayTile(session)
+                ForEach(allTiles.filter { $0.id != "protein" }) { t in
+                    if let tap = t.tap {
+                        Button(action: tap) { tile(t.value, t.label, icon: t.icon, good: t.good) }.buttonStyle(.plain)
+                    } else {
+                        tile(t.value, t.label, icon: t.icon, good: t.good)
+                    }
+                }
+            }
+            if let p = store.nutritionAdvice?.proteinGrams, p > 0 {
+                Button { logFood = true } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Label("Protein", systemImage: "fork.knife").font(.headline)
+                            Spacer()
+                            Text("\(store.proteinToday) / \(p) g").font(look.number(20)).monospacedDigit()
+                        }
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(look.field)
+                                Capsule().fill(store.proteinToday >= p ? look.done : look.accent)
+                                    .frame(width: g.size.width * min(1, Double(store.proteinToday) / Double(p)))
+                            }
+                        }
+                        .frame(height: 10)
+                    }
+                    .padding(14)
+                    .lookCard()
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var recoveryTile: some View {
+        let look = Theme.look
+        let r = whoop.today?.recovery
+        return VStack(alignment: .leading, spacing: 6) {
+            ZStack {
+                Circle().stroke(look.field, lineWidth: 10)
+                Circle().trim(from: 0, to: Double(r ?? 0) / 100)
+                    .stroke(r.map(ReadinessRing.color) ?? look.secondary, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text(r.map { "\($0)%" } ?? "–").font(look.number(26)).monospacedDigit()
+            }
+            .frame(width: 92, height: 92)
+            .frame(maxWidth: .infinity)
+            Text(whoop.today?.sleepHours.map { String(format: "Recovery · slept %.1f h", $0) } ?? "Recovery")
+                .font(.caption).foregroundStyle(look.secondary).lineLimit(2, reservesSpace: true)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .lookCard()
+    }
+
+    private func todayTile(_ session: Session) -> some View {
+        let look = Theme.look
+        let done = store.loggedToday && store.draft.startedAt == nil
+        return VStack(alignment: .leading, spacing: 6) {
+            SectionLabel(text: done ? "Done today" : "Today", color: look.accent)
+            Text(done ? store.slotName(store.nextSlot) : session.title).font(look.title(22)).lineLimit(2).minimumScaleFactor(0.6)
+            Text(done ? "Next up" : "about \(TimeBox.minutes(session)) min").font(.caption).foregroundStyle(look.secondary)
+            Spacer(minLength: 0)
+            if !done {
+                Button {
+                    store.startWorkout()
+                    go()
+                } label: {
+                    Label(store.draft.startedAt == nil ? "START" : "BACK TO IT", systemImage: "play.fill")
+                        .font(.system(size: 15, weight: .black, design: look.bodyDesign))
+                        .foregroundStyle(look.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(look.accent, in: RoundedRectangle(cornerRadius: max(look.radius - 6, 2)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .lookCard(highlight: !done)
+    }
+}
+
+/// Home as today's timeline: sleep, recovery, training, sauna, food and steps, in time order.
+/// Things still to come are greyed out.
+struct DayTimeline: View {
+    @Environment(AppStore.self) private var store
+    @Environment(WhoopService.self) private var whoop
+    let go: () -> Void
+
+    struct Entry: Identifiable {
+        let time: Date
+        let icon: String
+        let title: String
+        let detail: String
+        var upcoming = false
+        var id: String { title + time.description }
+    }
+
+    var entries: [Entry] {
+        let now = Date()
+        let cal = Calendar.current
+        let morning = whoop.today?.cycleStart.flatMap { cal.isDateInToday($0) ? $0 : nil }
+            ?? cal.date(bySettingHour: 6, minute: 30, second: 0, of: now) ?? now
+        var out: [Entry] = []
+        if let h = whoop.today?.sleepHours {
+            out.append(Entry(time: morning.addingTimeInterval(-60), icon: "bed.double.fill",
+                             title: "Slept \(Int(h))h \(Int((h - Double(Int(h))) * 60))m",
+                             detail: whoop.today?.sleepPerformance.map { "Sleep performance \($0)%" } ?? "From WHOOP"))
+        }
+        if let r = whoop.today?.recovery {
+            out.append(Entry(time: morning, icon: "heart.circle.fill", title: "Recovery \(r)%",
+                             detail: [whoop.today?.hrv.map { "HRV \(Int($0)) ms" }, whoop.today?.restingHR.map { "resting HR \($0)" }]
+                                .compactMap { $0 }.joined(separator: " · ")))
+        }
+        for log in store.recentLogs where cal.isDateInToday(log.date) {
+            let parts = [log.heart?.caloriesText, log.heart?.strain.map { String(format: "strain %.1f", $0) }].compactMap { $0 }
+            out.append(Entry(time: log.date, icon: "dumbbell.fill", title: log.title, detail: parts.isEmpty ? "Done" : parts.joined(separator: " · ")))
+        }
+        if let started = store.draft.startedAt {
+            out.append(Entry(time: started, icon: "timer", title: "\(store.session.title) in progress", detail: "Tap to get back to it"))
+        }
+        for s in store.saunaSessions where cal.isDateInToday(s.date) {
+            out.append(Entry(time: s.date, icon: "flame.fill", title: "Sauna \(s.minutes) min", detail: s.tempF.map { "\($0)°F" } ?? ""))
+        }
+        if store.proteinToday > 0 || store.caloriesToday > 0 {
+            let target = store.nutritionAdvice?.proteinGrams.map { " of \($0)" } ?? ""
+            out.append(Entry(time: now.addingTimeInterval(-2), icon: "fork.knife", title: "Protein \(store.proteinToday) g\(target) so far",
+                             detail: "\(store.caloriesToday) calories eaten"))
+        }
+        if let steps = store.stepsToday {
+            out.append(Entry(time: now.addingTimeInterval(-1), icon: "shoeprints.fill", title: "\(steps.formatted()) steps",
+                             detail: "Goal \(AppStore.stepsTarget.formatted())"))
+        }
+        // Still to come.
+        if !store.loggedToday && store.draft.startedAt == nil {
+            out.append(Entry(time: now, icon: "dumbbell", title: store.session.title,
+                             detail: "about \(TimeBox.minutes(store.session)) min · tap to start", upcoming: true))
+        }
+        if !store.saunaToday {
+            out.append(Entry(time: now.addingTimeInterval(1), icon: "flame", title: "Sauna", detail: "Best right after training", upcoming: true))
+        }
+        let bed = cal.date(bySettingHour: 22, minute: 0, second: 0, of: now) ?? now
+        if now < bed {
+            out.append(Entry(time: bed, icon: "moon.fill", title: "Wind down", detail: "In bed by 10:30 for 7+ hours", upcoming: true))
+        }
+        return out.sorted { $0.time < $1.time }
+    }
+
+    var body: some View {
+        let look = Theme.look
+        let list = entries
+        VStack(alignment: .leading, spacing: 0) {
+            SectionLabel(text: "Your day", color: look.accent).padding(.bottom, 10)
+            ForEach(Array(list.enumerated()), id: \.element.id) { i, e in
+                let isWorkout = e.icon == "dumbbell" || e.icon == "timer"
+                Button {
+                    if isWorkout { store.startWorkout(); go() }
+                } label: {
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(e.upcoming && e.icon != "moon.fill" ? "Next" : e.time.formatted(date: .omitted, time: .shortened))
+                            .font(.caption.monospacedDigit()).foregroundStyle(look.secondary)
+                            .frame(width: 62, alignment: .trailing)
+                        VStack(spacing: 0) {
+                            Image(systemName: e.icon).font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(e.upcoming ? look.secondary : look.onAccent)
+                                .frame(width: 28, height: 28)
+                                .background(e.upcoming ? look.field : look.accent, in: Circle())
+                            if i < list.count - 1 {
+                                Rectangle().fill(look.line).frame(width: 2).frame(maxHeight: .infinity)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(e.title).font(.headline).foregroundStyle(e.upcoming ? look.secondary : look.text)
+                            if !e.detail.isEmpty {
+                                Text(e.detail).font(.caption).foregroundStyle(look.secondary)
+                            }
+                        }
+                        .padding(.bottom, 16)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(!isWorkout)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .lookCard()
     }
 }
