@@ -25,7 +25,7 @@ struct ProgramsView: View {
                 .tint(look.accent)
                 .sheet(isPresented: $findPlan) { PlanFinderView() }
                 NextBlockCard()
-                ForEach(ProgramID.allCases, id: \.self) { id in
+                ForEach(ProgramID.listed, id: \.self) { id in
                     card(id)
                 }
             }

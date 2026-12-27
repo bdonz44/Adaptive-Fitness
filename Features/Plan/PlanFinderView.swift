@@ -232,71 +232,162 @@ struct PlanFinderView: View {
     }
 }
 
-/// The recommendation, with a one-tap start.
+/// The recommendation, with a one-tap start. When no built-in program fits, the top pick is a program
+/// made from the answers (Built for You); otherwise that's one tap away.
 struct PlanResultView: View {
     @Environment(AppStore.self) private var store
     let answers: PlanFinder.Answers
     let close: () -> Void
+    @State private var found: PlanFinder.Plan?
     @State private var chosen: ProgramID?
     @State private var confirm = false
+    @State private var previewWeek = 1
 
     var body: some View {
         let look = Theme.look
-        if let plan = store.findPlan(answers) {
-            let id = chosen ?? plan.program
-            let days = id.dayOptions.contains(plan.days) ? plan.days : id.defaultDays
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionLabel(text: chosen == nil ? "Your best match" : "Your pick", color: look.accent)
-                        Text(look.uppercaseTitles ? id.name.uppercased() : id.name).font(look.title(38)).minimumScaleFactor(0.6)
-                        Text("\(days) days a week · \(plan.length) weeks · \(plan.minutes.map { "up to \($0) min" } ?? "about \(PlanFinder.typicalMinutes(id, days: days, gear: store.gear)) min") a session")
-                            .font(.subheadline.weight(.semibold))
-                        Text(id.blurb).font(.subheadline).foregroundStyle(look.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(16).frame(maxWidth: .infinity, alignment: .leading).lookCard(highlight: true)
+        Group {
+            if let base = found {
+                let plan = chosen == .custom && !base.madeIsBest ? PlanFinder.useMade(base, answers: answers) : base
+                let id = chosen ?? plan.program
+                content(plan: plan, base: base, id: id, look: look)
+            } else {
+                ProgressView("Building your plan…").frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(look.background)
+        .navigationTitle("Your plan")
+        .task {
+            guard found == nil else { return }
+            found = store.findPlan(answers)
+        }
+    }
 
-                    if chosen == nil { section("Why this one", icon: "checkmark.seal.fill", plan.reasons) }
-                    else if let alt = plan.alternatives.first(where: { $0.program == id }), !alt.reasons.isEmpty {
-                        section("Why it fits", icon: "checkmark.seal.fill", alt.reasons)
-                    }
-                    if !plan.tailoring.isEmpty { section("Tailored for you", icon: "slider.horizontal.3", plan.tailoring) }
-                    if !plan.cautions.isEmpty { section("Keep in mind", icon: "exclamationmark.triangle.fill", plan.cautions) }
+    @ViewBuilder
+    private func content(plan: PlanFinder.Plan, base: PlanFinder.Plan, id: ProgramID, look: Look) -> some View {
+        let made = id == .custom
+        let days = made ? plan.made.days.count : (id.dayOptions.contains(plan.days) ? plan.days : id.defaultDays)
+        let name = made ? plan.made.title : id.name
+        let minutesText = made ? "about \(plan.typicalMinutes) min"
+            : plan.minutes.map { "up to \($0) min" } ?? "about \(PlanFinder.typicalMinutes(id, days: days, gear: store.gear)) min"
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(text: made ? (base.madeIsBest ? "Made for you" : "Your own plan") : (chosen == nil ? "Your best match" : "Your pick"),
+                                 color: look.accent)
+                    Text(look.uppercaseTitles ? name.uppercased() : name).font(look.title(38)).minimumScaleFactor(0.6)
+                    Text("\(days) days a week · \(plan.length) weeks · \(minutesText) a session")
+                        .font(.subheadline.weight(.semibold))
+                    Text(made ? plan.made.summary : id.blurb).font(.subheadline).foregroundStyle(look.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16).frame(maxWidth: .infinity, alignment: .leading).lookCard(highlight: true)
 
+                if made {
+                    if base.madeIsBest && !base.issues.isEmpty {
+                        section("Why not \(base.bestBuiltIn.name)", icon: "xmark.seal.fill", base.issues)
+                    }
+                    section("How it's built", icon: "hammer.fill", plan.made.notes)
+                } else if chosen == nil {
+                    section("Why this one", icon: "checkmark.seal.fill", plan.reasons)
+                    if !plan.issues.isEmpty { section("Small trade-offs", icon: "minus.circle", plan.issues) }
+                } else if let alt = plan.alternatives.first(where: { $0.program == id }), !alt.reasons.isEmpty {
+                    section("Why it fits", icon: "checkmark.seal.fill", alt.reasons)
+                }
+                if !plan.tailoring.isEmpty { section("Tailored for you", icon: "slider.horizontal.3", plan.tailoring) }
+                if !plan.cautions.isEmpty { section("Keep in mind", icon: "exclamationmark.triangle.fill", plan.cautions) }
+
+                if made {
+                    madePreview(plan.made, look: look)
+                } else {
                     NavigationLink { ProgramPreviewView(id: id) } label: {
                         Label("Preview every week and day", systemImage: "calendar").font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 50)
                     }
                     .buttonStyle(.bordered)
-
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionLabel(text: "Also a good fit", color: look.accent)
-                        if chosen != nil {
-                            altRow(plan.program, reasons: plan.reasons, selected: false) { chosen = nil }
+                    Button { chosen = .custom } label: {
+                        VStack(spacing: 2) {
+                            Label("Build one just for me instead", systemImage: "hammer.fill").font(.headline)
+                            Text("A new program made from your answers").font(.caption).foregroundStyle(look.secondary)
                         }
-                        ForEach(plan.alternatives.filter { $0.program != id }) { alt in
-                            altRow(alt.program, reasons: alt.reasons, selected: false) { chosen = alt.program }
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                    }
+                    .buttonStyle(.bordered)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    SectionLabel(text: made ? "Or a ready-made program" : "Also a good fit", color: look.accent)
+                    if chosen != nil && !base.madeIsBest && base.program != .custom {
+                        altRow(base.program, line: base.reasons.first ?? base.program.blurb) { chosen = nil }
+                    }
+                    if chosen != nil && chosen != .custom && base.madeIsBest {
+                        altRow(nil, line: "Back to the plan made for you") { chosen = nil }
+                    }
+                    ForEach(plan.alternatives.filter { $0.program != id && !(chosen != nil && $0.program == base.program && !base.madeIsBest) }) { alt in
+                        altRow(alt.program, line: alt.issues.first.map { "Fits, but: " + $0.lowercased() } ?? alt.reasons.first ?? alt.program.blurb) {
+                            chosen = alt.program
                         }
                     }
+                }
 
-                    Button { confirm = true } label: { Text("Start \(id.name)").accentButton() }
+                Button { confirm = true } label: { Text("Start \(name)").accentButton() }
+                    .buttonStyle(.plain)
+                Text("Starting switches your program now. Today's unfinished session is dropped; your history and lift weights stay.\(made ? " You can change any exercise on Today with Swap." : "")")
+                    .font(.caption).foregroundStyle(look.secondary)
+            }
+            .padding()
+            .readableWidth()
+        }
+        .confirmationDialog("Start \(name), \(days) days a week for \(plan.length) weeks?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Start") {
+                store.applyPlan(plan, program: id)
+                close()
+            }
+        }
+    }
+
+    /// Every day of the made program for a chosen week.
+    private func madePreview(_ made: MadePlan, look: Look) -> some View {
+        let weeks = ProgramLength.weeks(length: 12)
+        let sessions = store.madeSessions(made, week: previewWeek)
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("Your week", systemImage: "calendar").font(.headline).foregroundStyle(look.accent)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(weeks, id: \.week) { w in
+                        Button { previewWeek = w.week } label: {
+                            Text("Wk \(w.week)").font(.caption.weight(.semibold))
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(previewWeek == w.week ? look.accent : look.field, in: Capsule())
+                                .foregroundStyle(previewWeek == w.week ? Color.black : look.text)
+                        }
                         .buttonStyle(.plain)
-                    Text("Starting switches your program now. Today's unfinished session is dropped; your history and lift weights stay.")
-                        .font(.caption).foregroundStyle(look.secondary)
-                }
-                .padding()
-                .readableWidth()
-            }
-            .background(look.background)
-            .navigationTitle("Your plan")
-            .confirmationDialog("Start \(id.name), \(days) days a week for \(plan.length) weeks?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Start") {
-                    store.applyPlan(plan, program: id)
-                    close()
+                    }
                 }
             }
-        } else {
-            Text("No program fits your equipment. Check Plan > Equipment.").padding()
+            if let w = weeks.first(where: { $0.week == previewWeek }) {
+                Text("\(ProgramID.custom.phaseName(w.phase))\(w.isDeload ? " · back-off week" : "")")
+                    .font(.caption).foregroundStyle(look.secondary)
+            }
+            ForEach(Array(sessions.enumerated()), id: \.offset) { i, s in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Day \(i + 1) · \(s.title)").font(.subheadline.weight(.bold))
+                        Spacer()
+                        Text("~\(TimeBox.minutes(s)) min").font(.caption).foregroundStyle(look.secondary)
+                    }
+                    ForEach(s.items, id: \.key) { item in
+                        HStack(alignment: .top) {
+                            Text(item.tag.isEmpty ? "•" : item.tag).font(.caption.monospaced()).foregroundStyle(look.secondary)
+                                .frame(width: 26, alignment: .leading)
+                            Text(item.name).font(.caption)
+                            Spacer()
+                            Text(ProgramPreview.line(item)).font(.caption).foregroundStyle(look.secondary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
+                .padding(12).frame(maxWidth: .infinity, alignment: .leading).lookCard()
+            }
         }
     }
 
@@ -314,13 +405,13 @@ struct PlanResultView: View {
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).lookCard()
     }
 
-    private func altRow(_ id: ProgramID, reasons: [String], selected: Bool, tap: @escaping () -> Void) -> some View {
+    private func altRow(_ id: ProgramID?, line: String, tap: @escaping () -> Void) -> some View {
         let look = Theme.look
         return Button(action: tap) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(id.name).font(.headline).foregroundStyle(look.text)
-                    Text(reasons.first ?? id.blurb).font(.caption).foregroundStyle(look.secondary)
+                    Text(id?.name ?? "Built for You").font(.headline).foregroundStyle(look.text)
+                    Text(line).font(.caption).foregroundStyle(look.secondary)
                         .lineLimit(2).multilineTextAlignment(.leading)
                 }
                 Spacer()

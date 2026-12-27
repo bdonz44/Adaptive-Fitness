@@ -1091,6 +1091,7 @@ public enum ProgramLibrary {
         case .anywhereStrong: return anywhereStrong
         case .tactical: return tactical
         case .jointFriendly: return jointFriendly
+        case .custom: return MadePlan.current?.spec ?? define45
         }
     }
 
@@ -1130,6 +1131,10 @@ public enum ProgramLibrary {
         guard let spec = spec(program), let day = day(slot, program: program, days: context.days) else {
             return Session(slot: slot, title: "Rest day", week: week, readiness: context.readiness, blocks: [])
         }
+        return build(day: day, spec: spec, slot: slot, context: context, week: week, catalog: catalog)
+    }
+
+    static func build(day: Day, spec: Spec, slot: Slot, context: SessionContext, week: ProgramWeek, catalog: Catalog) -> Session {
         let phase = week.phase
         let beat = context.readiness == .beat
         let great = context.readiness == .great

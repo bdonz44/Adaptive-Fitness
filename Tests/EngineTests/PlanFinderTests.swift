@@ -78,3 +78,88 @@ import Testing
         #expect(back == a)
     }
 }
+
+@Suite(.serialized) struct MadePlanTests {
+    func answers(_ edit: (inout PlanFinder.Answers) -> Void) -> PlanFinder.Answers {
+        var a = PlanFinder.Answers(); edit(&a); return a
+    }
+
+    @Test func makesAValidPlanForManyAnswers() {
+        let catalog = Catalog.bundled
+        for aim in PlanFinder.Aim.allCases {
+            for days in [3, 4, 5, 6] {
+                for place in PlanFinder.Place.allCases {
+                    let a = answers { $0.aim = aim; $0.days = days; $0.place = place; $0.minutes = 45; $0.sameLifts = days != 4 }
+                    let m = PlanMaker.make(a, gear: .standard)
+                    #expect(m.days.count == min(5, days), "\(aim) \(days) \(place)")
+                    for d in m.days {
+                        #expect(!d.lifts.isEmpty || !d.pairs.isEmpty || d.engine != nil, "\(d.name) empty")
+                        for id in d.lifts.flatMap(\.ids) + d.pairs.flatMap({ $0.flatMap { $0 } }) {
+                            #expect(catalog.exercise(id) != nil, "unknown \(id)")
+                        }
+                        if let e = d.engine { #expect(ProgramLibrary.cardioNamed(e) != nil, "\(e)") }
+                        if let f = d.finisher { #expect(ProgramLibrary.cardioNamed(f) != nil, "\(f)") }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test func respectsGearJointsAndDislikes() {
+        let catalog = Catalog.bundled
+        let a = answers { $0.joints = [.knee, .lowerBack]; $0.dislikes = [.barbell, .running]; $0.days = 4 }
+        let m = PlanMaker.make(a, gear: .standard)
+        let ids = m.days.flatMap { $0.lifts.flatMap(\.ids) + $0.pairs.flatMap { $0.flatMap { $0 } } }
+        for id in ids {
+            let ex = catalog.exercise(id)!
+            #expect(PainMap.loads(ex).isDisjoint(with: [.knee, .lowerBack]), "\(id) loads a sore joint")
+        }
+        #expect(!m.days.flatMap(\.lifts).contains { $0.role == "main" })
+        #expect(!m.days.contains { ["Sprint Repeats", "Norwegian 4×4", "30/30 Intervals"].contains($0.finisher ?? $0.engine ?? "") })
+        let none = PlanMaker.make(answers { $0.place = .none }, gear: .standard)
+        for id in none.days.flatMap({ $0.lifts.flatMap(\.ids) + $0.pairs.flatMap { $0.flatMap { $0 } } }) {
+            #expect(catalog.exercise(id)!.eq == .bw, "\(id) needs equipment")
+        }
+    }
+
+    @Test func fitsTheMinutes() {
+        for minutes in [30, 45, 60] {
+            let m = PlanMaker.make(answers { $0.aim = .buildMuscle; $0.minutes = minutes; $0.cardio = .high }, gear: .standard)
+            for t in PlanMaker.minutes(m, gear: .standard, catalog: .bundled) { #expect(t <= minutes + 12, "\(t) > \(minutes)") }
+        }
+    }
+
+    @Test func priorityMusclesComeFirst() {
+        let m = PlanMaker.make(answers { $0.priority = [.biceps]; $0.days = 4; $0.sameLifts = true }, gear: .standard)
+        let upper = m.days.filter { !$0.lower && !$0.lifts.isEmpty }
+        #expect(upper.allSatisfy { ["curl", "hammer", "inclinecurl", "zottman", "trxcurl"].contains($0.pairs.first?.first?.first ?? "") })
+    }
+
+    @Test func runsAsTheCustomProgram() throws {
+        let m = PlanMaker.make(answers { $0.aim = .stronger; $0.days = 3 }, gear: .standard)
+        let old = MadePlan.current
+        MadePlan.current = m
+        defer { MadePlan.current = old }
+        #expect(ProgramID.custom.dayOptions == [3])
+        #expect(ProgramID.listed.contains(.custom))
+        let sessions = ProgramPreview.sessions(.custom, days: 3, length: 12, week: 1)
+        #expect(sessions.count == 3 && sessions.allSatisfy { !$0.blocks.isEmpty })
+        #expect(sessions[0].items.contains { $0.key == "main" })
+        let back = try JSONDecoder().decode(MadePlan.self, from: JSONEncoder().encode(m))
+        #expect(back == m)
+    }
+
+    @Test func madeWinsWhenNothingFits() throws {
+        // Hates barbells and circuits, bad knees and back, wants muscle in 30 min with lots of cardio.
+        let a = answers {
+            $0.aim = .buildMuscle; $0.dislikes = [.barbell, .circuits, .running]; $0.joints = [.knee, .lowerBack, .shoulder]
+            $0.minutes = 30; $0.cardio = .high; $0.days = 5
+        }
+        let p = try #require(PlanFinder.plan(a, gear: .standard))
+        #expect(p.madeIsBest && p.program == .custom && !p.issues.isEmpty)
+        #expect(!p.alternatives.contains { $0.program == .custom })
+        // A clean match keeps the built-in program.
+        let fit = try #require(PlanFinder.plan(answers { $0.aim = .event; $0.event = .hyrox; $0.cardio = .high; $0.styles = [.running] }, gear: .standard))
+        #expect(!fit.madeIsBest && fit.program == .hyroxPrep)
+    }
+}

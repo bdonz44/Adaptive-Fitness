@@ -159,6 +159,8 @@ final class AppStore {
         weighIns = []
         waist = []
         programModel = StoredProgram()
+        // Built for You (the plan finder's made program) lives on this phone; load it before the program is read.
+        MadePlan.current = Self.loadPlan(MadePlan.self, key: "plan.made")
         load()
         // iCloud delivers changes from other installs in the background; fold them in.
         NotificationCenter.default.addObserver(forName: .NSPersistentStoreRemoteChange, object: nil, queue: .main) { [weak self] _ in
@@ -2794,7 +2796,42 @@ extension AppStore {
         if !adaptive.timeBox && p.minutes != nil { adaptive.timeBox = true }
         for area in p.joints where !soreSpots.contains(where: { $0.area == area }) { toggleSore(area) }
         if let kind = p.event, let date = p.eventDate { raceEvent = RaceEvent(kind: kind, date: date) }
-        chooseProgram(id, days: days, length: p.length)
+        guard id == .custom else {
+            chooseProgram(id, days: days, length: p.length)
+            return
+        }
+        // A newly made program: save it and start it at week 1, even if an older one was running.
+        madePlan = p.made
+        var st = program
+        st.resumeWeeks[ProgramID.custom.rawValue] = nil
+        if st.program == .custom {
+            st.week += 1
+            st.startWeek = st.week
+            st.days = p.made.days.count
+            st.length = ProgramLength.valid(p.length)
+            st.doneSlots = []
+            setProgram(st)
+            resetDraft()
+            markLoggedThisWeek()
+        } else {
+            setProgram(st)
+            chooseProgram(.custom, days: p.made.days.count, length: p.length)
+        }
+    }
+
+    /// The made-to-measure program (Built for You), or nil if none has been made.
+    var madePlan: MadePlan? {
+        get { access(keyPath: \.madePlan); return MadePlan.current }
+        set {
+            withMutation(keyPath: \.madePlan) {
+                MadePlan.current = newValue
+                if let v = newValue { Self.storePlan(v, key: "plan.made") } else { UserDefaults.standard.removeObject(forKey: "plan.made") }
+            }
+        }
+    }
+
+    func madeSessions(_ plan: MadePlan, week: Int) -> [Session] {
+        PlanMaker.sessions(plan, week: week, gear: gear, catalog: catalog)
     }
 
     fileprivate static func loadPlan<T: Decodable>(_ type: T.Type, key: String) -> T? {

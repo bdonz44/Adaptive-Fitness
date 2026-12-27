@@ -162,6 +162,8 @@ public enum PlanFinder {
 
     static func profile(_ id: ProgramID) -> Profile {
         switch id {
+        case .custom:
+            return Profile(aims: [:], styles: [], cardio: 1, jointLoad: 1, needs: { _ in true })
         case .hybrid12:
             return Profile(aims: [.loseFat: 3, .health: 2, .stronger: 1.5, .look: 1.5], styles: [.barbell, .dumbbellsKB, .circuits, .running], cardio: 1, jointLoad: 1)
         case .engineStrength:
@@ -215,6 +217,10 @@ public enum PlanFinder {
         public var program: ProgramID
         public var score: Double
         public var reasons: [String]
+        /// Where it doesn't fit your answers.
+        public var issues: [String] = []
+        /// Issues bad enough that a made-to-measure plan is better.
+        public var bigIssues: Int = 0
         public var id: String { program.rawValue }
     }
 
@@ -235,6 +241,14 @@ public enum PlanFinder {
         /// Setting the event countdown (event aim with a date).
         public var event: RaceEvent.Kind?
         public var eventDate: Date?
+        /// A program made from your answers (always offered).
+        public var made: MadePlan
+        /// True when none of the built-in programs fits well, so `program` is `.custom`.
+        public var madeIsBest: Bool
+        /// Why the best built-in program wasn't good enough (when `madeIsBest`).
+        public var issues: [String]
+        /// The best built-in program's own plan values (for "use it anyway").
+        public var bestBuiltIn: ProgramID
     }
 
     // MARK: Scoring
@@ -265,7 +279,7 @@ public enum PlanFinder {
     public static func rank(_ a: Answers, gear: GearProfile, catalog: Catalog = .bundled) -> [Pick] {
         let g = effectiveGear(a, gear: gear)
         let days = min(5, max(3, a.days))
-        return ProgramID.allCases.compactMap { id -> Pick? in
+        return ProgramID.allCases.filter { $0 != .custom }.compactMap { id -> Pick? in
             let p = profile(id)
             var score = 0.0
             var why: [String] = []
@@ -331,7 +345,19 @@ public enum PlanFinder {
             // Variety.
             if !a.sameLifts && p.variety { score += 1.5; why.append("Lots of variety.") }
             if a.sameLifts && p.variety { score -= 1 }
-            return Pick(program: id, score: score, reasons: why)
+            // Where it falls short of your answers.
+            var issues: [String] = []
+            var big = 0
+            let goalFit = main >= 1.5 || (a.aim == .specificLift && score >= 30) || (a.aim == .event && why.contains { $0.hasPrefix("Best fit") })
+            if !goalFit { issues.append("Not built mainly for \(a.aim.name.lowercased())."); big += 1 }
+            if !hated.isEmpty { issues.append("Uses " + hated.map { $0.name.lowercased() }.sorted().joined(separator: ", ") + ", which you'd rather avoid."); big += 1 }
+            if !a.joints.isEmpty && p.jointLoad == 2 { issues.append("Heavy on your " + a.joints.map { $0.name.lowercased() }.sorted().joined(separator: " and ") + "."); big += 1 }
+            if typical > a.minutes + 15 { issues.append("Sessions run about \(typical) min; you have \(a.minutes).") }
+            if a.experience.rawValue < p.minExperience.rawValue { issues.append("Made for more experienced lifters.") }
+            if abs(p.cardio - a.cardio.rawValue) == 2 { issues.append(p.cardio > a.cardio.rawValue ? "Much more cardio than you want." : "Much less cardio than you want.") }
+            if !id.dayOptions.contains(days) { issues.append("Doesn't run \(days) days a week."); big += 1 }
+            if a.styles.count >= 2 && liked.isEmpty { issues.append("Uses none of what you enjoy.") }
+            return Pick(program: id, score: score, reasons: why, issues: issues, bigIssues: big)
         }
         .sorted { $0.score != $1.score ? $0.score > $1.score : $0.program.rawValue < $1.program.rawValue }
     }
@@ -389,11 +415,32 @@ public enum PlanFinder {
 
         var reasons = best.reasons
         if reasons.isEmpty { reasons = ["The best overall match for your answers."] }
-        return Plan(program: id, days: days, length: length, minutes: minutes, typicalMinutes: typical,
-                    priority: priority, joints: joints, reasons: reasons, tailoring: tailoring, cautions: cautions,
-                    alternatives: Array(ranked.dropFirst().prefix(3)),
-                    event: (a.aim == .event || a.secondAim == .event) ? a.event : nil,
-                    eventDate: (a.aim == .event || a.secondAim == .event) ? a.eventDate : nil)
+        let made = PlanMaker.make(a, gear: gear, now: now, catalog: catalog)
+        let isEvent = a.aim == .event || a.secondAim == .event
+        var plan = Plan(program: id, days: days, length: length, minutes: minutes, typicalMinutes: typical,
+                        priority: priority, joints: joints, reasons: reasons, tailoring: tailoring, cautions: cautions,
+                        alternatives: Array(ranked.dropFirst().prefix(3)),
+                        event: isEvent ? a.event : nil, eventDate: isEvent ? a.eventDate : nil,
+                        made: made, madeIsBest: false, issues: best.issues, bestBuiltIn: id)
+        if best.bigIssues >= 1 || best.issues.count >= 2 {
+            plan = useMade(plan, answers: a)
+            plan.alternatives = Array(ranked.prefix(3))
+        }
+        return plan
+    }
+
+    /// The same plan, switched to the made-to-measure program.
+    public static func useMade(_ p: Plan, answers a: Answers) -> Plan {
+        var q = p
+        q.program = .custom
+        q.days = p.made.days.count
+        q.minutes = nil
+        let times = p.made.days.isEmpty ? [] : PlanMaker.minutes(p.made, gear: .standard, catalog: .bundled)
+        q.typicalMinutes = times.isEmpty ? a.minutes : times.reduce(0, +) / times.count
+        q.madeIsBest = true
+        q.reasons = ["None of the built-in programs fits you well, so this one was built from your answers."] + p.made.notes
+        q.tailoring = p.tailoring.filter { !$0.hasPrefix("Sessions capped") && !$0.contains("days a week (this program") }
+        return q
     }
 
     // MARK: Priority muscles in each session
