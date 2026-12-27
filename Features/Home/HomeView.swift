@@ -30,6 +30,8 @@ struct HomeView: View {
                     case .timeline:
                         DayTimeline(go: go)
                         CardColumns(ids: store.homeLayout.visible.filter { $0 != "readiness" }) { id in card(id, session) }
+                    case .day:
+                        dayPlan(session)
                     case .tiles:
                         tileDashboard(session)
                         CardColumns(ids: store.homeLayout.visible.filter { !["readiness", "mission", "scoreboard"].contains($0) }) { id in
@@ -601,12 +603,13 @@ struct ReadinessRing: View {
 // MARK: - Home styles (Dec 26): cards, day timeline, tile dashboard
 
 enum HomeStyle: String, CaseIterable, Identifiable {
-    case cards, timeline, tiles
+    case cards, day, timeline, tiles
     static let key = "home.style"
     var id: String { rawValue }
     var name: String {
         switch self {
         case .cards: return "Cards"
+        case .day: return "Day"
         case .timeline: return "Timeline"
         case .tiles: return "Tiles"
         }
@@ -614,6 +617,7 @@ enum HomeStyle: String, CaseIterable, Identifiable {
     var blurb: String {
         switch self {
         case .cards: return "Big cards, one under the other"
+        case .day: return "Cards on a timeline: morning, now, tonight, this week"
         case .timeline: return "Your day in time order: sleep, recovery, training, sauna, food"
         case .tiles: return "Widget-style tiles, every number at a glance"
         }
@@ -818,5 +822,124 @@ struct DayTimeline: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .lookCard()
+    }
+}
+
+
+// MARK: - Day style (Dec 27): cards hung on a timeline
+
+extension HomeView {
+    /// Where each Home card sits on the day. Anything new goes under "This week".
+    static func dayStop(_ id: String) -> Int {
+        switch id {
+        case "readiness", "habits", "checkin": return 0
+        case "mission", "quick", "build", "event": return 1
+        case "sauna", "coach": return 2
+        default: return 3
+        }
+    }
+
+    struct DayStop {
+        let time: String
+        let icon: String
+        let title: String
+        var lines: [String]
+        var now = false
+        var cards: [String]
+    }
+
+    func dayStops(_ session: Session) -> [DayStop] {
+        let cal = Calendar.current
+        let now = Date()
+        let visible = store.homeLayout.visible
+        func cards(_ stop: Int) -> [String] { visible.filter { Self.dayStop($0) == stop } }
+        let t = whoop.today
+        let wake = t?.cycleStart.flatMap { cal.isDateInToday($0) ? $0 : nil }
+
+        var morning: [String] = []
+        if let h = t?.sleepHours { morning.append("Slept \(Int(h))h \(Int((h - Double(Int(h))) * 60))m" + (t?.sleepPerformance.map { " · \($0)% sleep performance" } ?? "")) }
+        if let r = t?.recovery {
+            morning.append("Recovery \(r)%" + ([t?.hrv.map { "HRV \(Int($0))" }, t?.restingHR.map { "RHR \($0)" }].compactMap { $0 }.map { " · " + $0 }.joined()))
+        }
+
+        var today: [String] = []
+        for log in store.recentLogs where cal.isDateInToday(log.date) {
+            let extra = [log.heart?.caloriesText, log.heart?.strain.map { String(format: "strain %.1f", $0) }].compactMap { $0 }
+            today.append("Done \(log.date.formatted(date: .omitted, time: .shortened)): \(log.title)" + (extra.isEmpty ? "" : " · " + extra.joined(separator: " · ")))
+        }
+        if let started = store.draft.startedAt {
+            today.append("\(session.title) running since \(started.formatted(date: .omitted, time: .shortened))")
+        } else if !store.loggedToday {
+            today.append("Next: \(session.title) · about \(TimeBox.minutes(session)) min")
+        }
+        if store.proteinToday > 0 || store.caloriesToday > 0 {
+            let target = store.nutritionAdvice?.proteinGrams.map { " of \($0)" } ?? ""
+            today.append("Protein \(store.proteinToday) g\(target) · \(store.caloriesToday) cal")
+        }
+        if let steps = store.stepsToday { today.append("\(steps.formatted()) steps of \(AppStore.stepsTarget.formatted())") }
+
+        var tonight: [String] = []
+        for sn in store.saunaSessions where cal.isDateInToday(sn.date) {
+            tonight.append("Sauna \(sn.minutes) min at \(sn.date.formatted(date: .omitted, time: .shortened))")
+        }
+        if !store.saunaToday { tonight.append("Sauna: best right after training") }
+        tonight.append("Wind down by 10:00 PM for 7+ hours")
+
+        let p = store.program
+        let done = p.order.filter { p.doneSlots.contains($0.rawValue) }.count
+        let week = ["Week \(p.weekInBlock) of \(p.length) · \(done) of \(p.order.count) sessions done"]
+
+        return [
+            DayStop(time: wake?.formatted(date: .omitted, time: .shortened) ?? "Morning", icon: "sunrise.fill", title: "Morning",
+                    lines: morning, cards: cards(0)),
+            DayStop(time: now.formatted(date: .omitted, time: .shortened), icon: "bolt.fill", title: "Now",
+                    lines: today, now: true, cards: cards(1)),
+            DayStop(time: "Tonight", icon: "moon.fill", title: "Tonight", lines: tonight, cards: cards(2)),
+            DayStop(time: "Week", icon: "calendar", title: "This week", lines: week, cards: cards(3)),
+        ].filter { !$0.lines.isEmpty || !$0.cards.isEmpty }
+    }
+
+    /// Cards and timeline together: each stop on the line has its time, a few one-line facts, then its cards.
+    @ViewBuilder
+    func dayPlan(_ session: Session) -> some View {
+        let look = Theme.look
+        let stops = dayStops(session)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(stops.enumerated()), id: \.offset) { i, stop in
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Image(systemName: stop.icon).font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(stop.now ? look.onAccent : look.accent)
+                            .frame(width: 30, height: 30)
+                            .background(stop.now ? look.accent : look.field, in: Circle())
+                            .overlay(Circle().stroke(look.accent, lineWidth: stop.now ? 0 : 1.5))
+                        Text(look.uppercaseTitles ? stop.title.uppercased() : stop.title).font(look.title(22))
+                        Spacer()
+                        Text(stop.time).font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(look.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        if !stop.lines.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(stop.lines, id: \.self) { line in
+                                    Text(line).font(.subheadline).foregroundStyle(look.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                        if !stop.cards.isEmpty {
+                            CardColumns(ids: stop.cards) { id in card(id, session) }
+                        }
+                    }
+                    .padding(.leading, 42)
+                    .padding(.bottom, i < stops.count - 1 ? 22 : 0)
+                }
+                .background(alignment: .topLeading) {
+                    if i < stops.count - 1 {
+                        Rectangle().fill(stop.now ? look.accent : look.line).frame(width: 2)
+                            .padding(.leading, 14).padding(.top, 30)
+                    }
+                }
+            }
+        }
     }
 }
