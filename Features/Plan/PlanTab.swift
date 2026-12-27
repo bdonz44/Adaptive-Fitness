@@ -7,6 +7,7 @@ struct PlanTab: View {
     @Environment(RestTimer.self) private var timer
     @Environment(\.openLook) private var openLook
     @State private var jumpTarget: Int?
+    @State private var findPlan = false
     @State private var confirmStartOver = false
     @State private var confirmStartOverAgain = false
 
@@ -44,6 +45,9 @@ struct PlanTab: View {
                             linkRow("Exercise library", detail: store.gear.hidden.isEmpty
                                     ? "\(store.catalog.mainLifts.count + store.catalog.accessories.count) exercises · remove ones you'll never use"
                                     : "\(store.gear.hidden.count) never used", icon: "books.vertical.fill")
+                        }
+                        Button { findPlan = true } label: {
+                            linkRow("Find my plan", detail: "Answer about 20 questions, get the program that fits you", icon: "questionmark.bubble.fill")
                         }
                         NavigationLink { ProgramsView() } label: {
                             linkRow("Programs", detail: programDetail, icon: "square.stack.3d.up.fill")
@@ -95,6 +99,7 @@ struct PlanTab: View {
             }
             .background(Theme.background)
             .navigationTitle(Theme.look.uppercaseTitles ? "PLAN" : "Plan")
+            .sheet(isPresented: $findPlan) { PlanFinderView() }
             .confirmationDialog(jumpTarget.map { "Jump to week \($0)?" } ?? "",
                                 isPresented: Binding(get: { jumpTarget != nil }, set: { if !$0 { jumpTarget = nil } }),
                                 titleVisibility: .visible) {

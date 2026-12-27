@@ -353,6 +353,7 @@ final class AppStore {
         }
         let planned = built
         if adaptive.muscleBalance { MuscleBalance.boost(&built, weekSets: setsBeforeToday(), catalog: catalog) }
+        PlanFinder.prioritize(&built, muscles: priorityMuscles, keep: Set(draft.entries.filter { $0.value.hasCompletedWork }.keys), catalog: catalog)
         let loggedKeys = Set(draft.entries.filter { $0.value.hasCompletedWork }.keys)
         if adaptive.tasteLearning { Taste.apply(tasteScores, to: &built, keep: loggedKeys.union(draft.swaps.keys), gear: gear, catalog: catalog) }
         CheckIn.apply(weekAdjust, to: &built, keep: loggedKeys)
@@ -1344,6 +1345,8 @@ final class AppStore {
 
     private func resetDraft() {
         draft = SessionDraft(slot: nextSlot, state: program)
+        // The plan finder's session cap carries into each new day.
+        if adaptive.timeBox, let m = planMinutes { draft.timeBudget = m }
         saveDraft()
         RestTimer.shared.endWorkout()
     }
@@ -2748,6 +2751,57 @@ extension AppStore {
     }
 
     fileprivate static func storeSmart<T: Encodable>(_ value: T, key: String) {
+        if let d = SafeJSON.encode(value) { UserDefaults.standard.set(d, forKey: key) }
+    }
+}
+
+
+// MARK: - Plan finder (Dec 27)
+
+extension AppStore {
+    /// The last answers, so the questions start where you left off.
+    var planAnswers: PlanFinder.Answers? {
+        get { access(keyPath: \.planAnswers); return Self.loadPlan(PlanFinder.Answers.self, key: "plan.answers") }
+        set { withMutation(keyPath: \.planAnswers) { if let v = newValue { Self.storePlan(v, key: "plan.answers") } } }
+    }
+
+    /// Muscles to give an extra set (from the plan finder).
+    var priorityMuscles: Set<Muscle> {
+        get { access(keyPath: \.priorityMuscles); return Self.loadPlan(Set<Muscle>.self, key: "plan.priority") ?? [] }
+        set { withMutation(keyPath: \.priorityMuscles) { Self.storePlan(newValue, key: "plan.priority") } }
+    }
+
+    /// Session cap in minutes applied to each new day (nil: full sessions).
+    var planMinutes: Int? {
+        get {
+            access(keyPath: \.planMinutes)
+            let m = UserDefaults.standard.integer(forKey: "plan.minutes")
+            return m > 0 ? m : nil
+        }
+        set { withMutation(keyPath: \.planMinutes) { UserDefaults.standard.set(newValue ?? 0, forKey: "plan.minutes") } }
+    }
+
+    func findPlan(_ a: PlanFinder.Answers) -> PlanFinder.Plan? {
+        PlanFinder.plan(a, gear: gear, catalog: catalog)
+    }
+
+    /// Starts the plan: program, days and length, the session cap, priority muscles, joints and the event.
+    func applyPlan(_ p: PlanFinder.Plan, program override: ProgramID? = nil) {
+        let id = override ?? p.program
+        let days = id.dayOptions.contains(p.days) ? p.days : id.defaultDays
+        priorityMuscles = Set(p.priority)
+        planMinutes = p.minutes
+        if !adaptive.timeBox && p.minutes != nil { adaptive.timeBox = true }
+        for area in p.joints where !soreSpots.contains(where: { $0.area == area }) { toggleSore(area) }
+        if let kind = p.event, let date = p.eventDate { raceEvent = RaceEvent(kind: kind, date: date) }
+        chooseProgram(id, days: days, length: p.length)
+    }
+
+    fileprivate static func loadPlan<T: Decodable>(_ type: T.Type, key: String) -> T? {
+        UserDefaults.standard.data(forKey: key).flatMap { SafeJSON.decode(type, $0) }
+    }
+
+    fileprivate static func storePlan<T: Encodable>(_ value: T, key: String) {
         if let d = SafeJSON.encode(value) { UserDefaults.standard.set(d, forKey: key) }
     }
 }

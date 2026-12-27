@@ -6,6 +6,7 @@ struct ProgramsView: View {
     @Environment(AppStore.self) private var store
     @Environment(RestTimer.self) private var timer
     @State private var days: [ProgramID: Int] = [:]
+    @State private var findPlan = false
     @State private var lengths: [ProgramID: Int] = [:]
     @State private var pending: (id: ProgramID, days: Int, length: Int)?
 
@@ -16,6 +17,13 @@ struct ProgramsView: View {
                 Text("Your lifts and history carry over to every program. Each program remembers its own week, so you can switch back.")
                     .font(.subheadline).foregroundStyle(look.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                Button { findPlan = true } label: {
+                    Label("Not sure? Find my plan", systemImage: "questionmark.bubble.fill")
+                        .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(look.accent)
+                .sheet(isPresented: $findPlan) { PlanFinderView() }
                 NextBlockCard()
                 ForEach(ProgramID.allCases, id: \.self) { id in
                     card(id)
